@@ -111,6 +111,11 @@ public class MainActivity extends Activity {
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setLoadWithOverviewMode(true);
         settings.setUseWideViewPort(true);
+        // 禁止页面缩放：双指放大/缩小、手势缩放控件、系统字体缩放都不应改变页面视口
+        settings.setSupportZoom(false);
+        settings.setBuiltInZoomControls(false);
+        settings.setDisplayZoomControls(false);
+        settings.setTextZoom(100);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         settings.setUserAgentString(settings.getUserAgentString() + UA_SUFFIX);
         settings.setCacheMode(WebSettings.LOAD_DEFAULT);
