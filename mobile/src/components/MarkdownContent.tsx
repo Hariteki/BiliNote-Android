@@ -1,5 +1,4 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
 import ReactMarkdown from 'react-markdown'
 import gfm from 'remark-gfm'
 import remarkMath from 'remark-math'
@@ -9,6 +8,7 @@ import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter'
 import { atomDark } from 'react-syntax-highlighter/dist/esm/styles/prism'
 import 'katex/dist/katex.min.css'
 import Icon from './Icon'
+import ImageViewer from './ImageViewer'
 import { useSnackbar } from './Snackbar'
 
 const remarkPlugins = [gfm, remarkMath]
@@ -236,27 +236,7 @@ function MarkdownContent({ content, compact }: MarkdownContentProps) {
           {shortContent || ''}
         </ReactMarkdown>
       </div>
-      {zoomSrc &&
-        createPortal(
-          <div
-            className="image-viewer"
-            onClick={() => setZoomSrc(null)}
-            role="dialog"
-            aria-modal="true"
-            aria-label="图片预览"
-          >
-            <img src={zoomSrc} alt="" onClick={e => e.stopPropagation()} />
-            <button
-              type="button"
-              className="icon-btn viewer-close"
-              aria-label="关闭图片预览"
-              onClick={() => setZoomSrc(null)}
-            >
-              <Icon name="close" />
-            </button>
-          </div>,
-          document.body,
-        )}
+      {zoomSrc && <ImageViewer src={zoomSrc} onClose={() => setZoomSrc(null)} />}
     </>
   )
 }
