@@ -88,7 +88,8 @@ public class BiliApi {
         saveCookieMap(ctx, map);
     }
 
-    private static void mergeSetCookies(Context ctx, List<String> setCookies) {
+    /** 把 HTTP 响应里的 Set-Cookie 合并进已保存的登录 Cookie（原生登录桥使用） */
+    public static void mergeSetCookies(Context ctx, List<String> setCookies) {
         if (setCookies == null || setCookies.isEmpty()) return;
         Map<String, String> map = parseCookie(getCookie(ctx));
         boolean changed = false;

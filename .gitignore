@@ -7,5 +7,5 @@ dist/
 tsconfig.tsbuildinfo
 
 android/build/
-android/assets/
+android/assets/m/
 *.idsig

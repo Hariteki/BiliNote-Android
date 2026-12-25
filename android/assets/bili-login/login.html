@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>登录哔哩哔哩</title>
+  <link rel="stylesheet" href="login.css">
+</head>
+<body>
+  <div class="login-page">
+    <div class="tabs" role="tablist">
+      <button type="button" class="tab active" data-tab="qr">扫码登录</button>
+      <button type="button" class="tab" data-tab="pwd">密码登录</button>
+      <button type="button" class="tab" data-tab="sms">短信登录</button>
+    </div>
+
+    <section class="panel" id="panel-qr">
+      <div class="qr-wrap">
+        <div class="qr-box">
+          <div id="qr"></div>
+          <div class="qr-mask" id="qrMask" hidden>
+            <span id="qrMaskText">二维码已失效</span>
+            <button type="button" class="btn secondary small" id="qrRefresh">点击刷新</button>
+          </div>
+        </div>
+        <p class="qr-status" id="qrStatus">正在获取二维码…</p>
+        <p class="qr-tip">使用 <b>哔哩哔哩手机客户端</b> 扫一扫登录</p>
+      </div>
+    </section>
+
+    <section class="panel" id="panel-pwd" hidden>
+      <label class="field">
+        <span>手机号 / 邮箱</span>
+        <input id="pwdUser" type="text" autocomplete="username" placeholder="请输入手机号或邮箱">
+      </label>
+      <label class="field">
+        <span>密码</span>
+        <input id="pwdPass" type="password" autocomplete="current-password" placeholder="请输入密码">
+      </label>
+      <div class="row">
+        <label class="check"><input type="checkbox" id="keepLogin" checked> 记住我</label>
+      </div>
+      <p class="error" id="pwdError"></p>
+      <button type="button" class="btn primary" id="pwdSubmit">登录</button>
+    </section>
+
+    <section class="panel" id="panel-sms" hidden>
+      <div class="field">
+        <span>手机号</span>
+        <input id="smsPhone" type="tel" maxlength="11" inputmode="numeric" placeholder="请输入手机号">
+      </div>
+      <div class="field code-row">
+        <div class="grow">
+          <span>验证码</span>
+          <input id="smsCode" type="tel" maxlength="6" inputmode="numeric" placeholder="请输入验证码">
+        </div>
+        <button type="button" class="btn secondary" id="smsSend">获取验证码</button>
+      </div>
+      <p class="error" id="smsError"></p>
+      <button type="button" class="btn primary" id="smsSubmit">登录</button>
+      <p class="tip">未注册过哔哩哔哩的手机号，验证后将自动注册</p>
+    </section>
+
+    <p class="footer-tip">登录即代表你同意 <b>哔哩哔哩用户协议</b> 和 <b>隐私政策</b></p>
+  </div>
+
+  <div class="success" id="success" hidden>
+    <div class="success-card">
+      <div class="success-icon">✓</div>
+      <p>登录成功</p>
+    </div>
+  </div>
+  <div class="toast" id="toast" hidden></div>
+
+  <script src="lib/qrcode.js"></script>
+  <script src="https://static.geetest.com/static/tools/gt.js"></script>
+  <script src="login.js"></script>
+</body>
+</html>

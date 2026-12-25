@@ -2,14 +2,18 @@ package com.bilinote.android;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.Dialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.MediaStore;
 import android.util.Base64;
 import android.util.Log;
@@ -18,6 +22,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
+import android.view.WindowManager;
 import android.webkit.ConsoleMessage;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
@@ -44,10 +49,18 @@ import java.io.FileInputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.security.KeyFactory;
+import java.security.PublicKey;
+import java.security.spec.X509EncodedKeySpec;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+
+import javax.crypto.Cipher;
 
 /**
  * BiliNote 独立安卓版：
@@ -70,6 +83,7 @@ public class MainActivity extends Activity {
     private ValueCallback<Uri[]> filePathCallback;
     private final ExecutorService executor = Executors.newFixedThreadPool(4);
     private String pendingShareText = null;
+    private Dialog biliLoginDialog = null;
 
     private String extractShareText(Intent intent) {
         if (intent == null || !Intent.ACTION_SEND.equals(intent.getAction())) return null;
@@ -242,6 +256,14 @@ public class MainActivity extends Activity {
                 ByteArrayInputStream in = new ByteArrayInputStream(
                         "{\"code\":0,\"msg\":\"success\",\"data\":null}".getBytes(StandardCharsets.UTF_8));
                 return new WebResourceResponse("application/json", "utf-8", in);
+            }
+            // 自定义移动端登录页（assets/bili-login）：仅登录弹窗 WebView 使用
+            if (path.startsWith("/bili-login/")) {
+                try {
+                    return serveAsset("bili-login/" + path.substring("/bili-login/".length()));
+                } catch (Exception notFoundEx) {
+                    return notFound();
+                }
             }
             if (!path.equals("/m") && !path.startsWith("/m/")) return null;
             String rel = path.startsWith("/m/") ? path.substring(3) : "";
@@ -438,47 +460,279 @@ public class MainActivity extends Activity {
         return BiliApi.fetchLoginState(MainActivity.this).toString();
     }
 
+    /**
+     * 移动端登录弹窗：加载自制移动端登录页（assets/bili-login/login.html）。
+     * 页面以扫码登录为主，另提供密码登录与短信登录，全部走 B 站官方新版接口；
+     * 密码/短信登录的人机验证为极验弹窗（gt.js，270px 宽，适配手机屏幕）。
+     * 页面通过 {@link BiliLoginBridge} 原生桥发请求、保存登录态 Cookie，成功后调用 finish() 关闭弹窗。
+     */
     private void showBiliLoginDialog(CountDownLatch latch, String[] resultOut) {
+        final String LOGIN_URL = "https://" + LOCAL_HOST + "/bili-login/login.html";
+        final Dialog dialog = new Dialog(this);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        biliLoginDialog = dialog;
+
         WebView loginView = new WebView(this);
         WebSettings s = loginView.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
-        s.setUserAgentString(BiliApi.UA);
+        s.setDatabaseEnabled(true);
+        // 不设置桌面 UA：沿用 WebView 默认的 Android 移动 UA，页面按 width=device-width 排版为移动端样式
+        s.setSupportZoom(false);
+        s.setBuiltInZoomControls(false);
+        s.setDisplayZoomControls(false);
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+        s.setMediaPlaybackRequiresUserGesture(false);
         CookieManager cm = CookieManager.getInstance();
         cm.setAcceptCookie(true);
         cm.setAcceptThirdPartyCookies(loginView, true);
-        loginView.setWebViewClient(new WebViewClient());
-        loginView.loadUrl("https://passport.bilibili.com/login");
-
-        AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle("登录哔哩哔哩（可选）")
-                .setView(loginView)
-                .setPositiveButton("完成登录", null)
-                .setNegativeButton("取消", null)
-                .create();
-        dialog.setOnDismissListener(d -> executor.execute(() -> {
-            String state = "{\"loggedIn\":false}";
-            try {
-                CookieManager.getInstance().flush();
-                String cookie = CookieManager.getInstance().getCookie("https://www.bilibili.com");
-                if (cookie != null && !cookie.isEmpty()) {
-                    BiliApi.saveLoginCookie(MainActivity.this, cookie);
+        loginView.addJavascriptInterface(new BiliLoginBridge(), "BiliLoginAndroid");
+        loginView.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                if (uri != null && LOCAL_HOST.equalsIgnoreCase(uri.getHost())) {
+                    return interceptLocal(uri);
                 }
-                state = BiliApi.fetchLoginState(MainActivity.this).toString();
-            } catch (Exception e) {
+                return super.shouldInterceptRequest(view, request);
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                // 登录页不跳转外链，防止误触离开登录流程
+                return true;
+            }
+        });
+        loginView.loadUrl(LOGIN_URL);
+
+        // 顶部栏：标题 + 关闭按钮
+        LinearLayout rootLayout = new LinearLayout(this);
+        rootLayout.setOrientation(LinearLayout.VERTICAL);
+        rootLayout.setBackgroundColor(Color.parseColor("#FAF8FF"));
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(dp(16), dp(6), dp(4), dp(6));
+        TextView title = new TextView(this);
+        title.setText("登录哔哩哔哩");
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        title.setTextColor(Color.parseColor("#1B1B1F"));
+        header.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView closeBtn = new TextView(this);
+        closeBtn.setText("关闭");
+        closeBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        closeBtn.setTextColor(Color.parseColor("#6750A4"));
+        closeBtn.setPadding(dp(16), dp(10), dp(16), dp(10));
+        closeBtn.setOnClickListener(v -> dialog.dismiss());
+        header.addView(closeBtn);
+        rootLayout.addView(header, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        rootLayout.addView(loginView, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        dialog.setContentView(rootLayout);
+        dialog.setCancelable(true);
+
+        // 登录成功自动关闭：轮询 WebView Cookie，SESSDATA 出现且与打开弹窗前不同时关闭
+        // （不能比较整串 Cookie：页面加载本身就会写入 buvid3 等无关 Cookie，已登录用户会被误判）
+        final Handler handler = new Handler(Looper.getMainLooper());
+        final String[] initialSess = {""};
+        try {
+            initialSess[0] = cookieValue(cm.getCookie("https://www.bilibili.com"), "SESSDATA");
+        } catch (Exception ignored) {
+        }
+        final Runnable[] pollRef = new Runnable[1];
+        pollRef[0] = new Runnable() {
+            @Override
+            public void run() {
+                if (!dialog.isShowing()) return;
                 try {
-                    JSONObject err = new JSONObject();
-                    err.put("loggedIn", false);
-                    err.put("error", e.getMessage());
-                    state = err.toString();
+                    String sess = cookieValue(
+                            CookieManager.getInstance().getCookie("https://www.bilibili.com"), "SESSDATA");
+                    if (!sess.isEmpty() && !sess.equals(initialSess[0])) {
+                        dialog.dismiss();
+                        return;
+                    }
                 } catch (Exception ignored) {
                 }
+                handler.postDelayed(pollRef[0], 1000);
             }
-            resultOut[0] = state;
-            latch.countDown();
-        }));
+        };
+
+        dialog.setOnDismissListener(d -> {
+            handler.removeCallbacks(pollRef[0]);
+            biliLoginDialog = null;
+            try {
+                loginView.removeJavascriptInterface("BiliLoginAndroid");
+                loginView.stopLoading();
+                loginView.destroy();
+            } catch (Exception ignored) {
+            }
+            executor.execute(() -> {
+                String state = "{\"loggedIn\":false}";
+                try {
+                    CookieManager.getInstance().flush();
+                    String cookie = CookieManager.getInstance().getCookie("https://www.bilibili.com");
+                    if (cookie != null && !cookie.isEmpty()) {
+                        BiliApi.saveLoginCookie(MainActivity.this, cookie);
+                    }
+                    state = BiliApi.fetchLoginState(MainActivity.this).toString();
+                } catch (Exception e) {
+                    try {
+                        JSONObject err = new JSONObject();
+                        err.put("loggedIn", false);
+                        err.put("error", e.getMessage());
+                        state = err.toString();
+                    } catch (Exception ignored) {
+                    }
+                }
+                resultOut[0] = state;
+                latch.countDown();
+            });
+        });
+
         dialog.show();
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> dialog.dismiss());
+        Window dw = dialog.getWindow();
+        if (dw != null) {
+            dw.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+            dw.setBackgroundDrawable(new ColorDrawable(Color.parseColor("#FAF8FF")));
+            dw.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        }
+        handler.postDelayed(pollRef[0], 1000);
+    }
+
+    /**
+     * 登录页专用原生桥（页面通过 BiliLoginAndroid.xxx 同步调用，方法运行在 WebView 的 JavaBridge 线程）：
+     * - 直接用官方新版接口发请求（不经过页面 fetch，避免跨域）
+     * - 从响应 Set-Cookie 里提取登录态并保存（BiliApi.mergeSetCookies + WebView CookieManager）
+     * - RSA 加密带盐密码（PKCS#1 v1.5，Base64）
+     */
+    private class BiliLoginBridge {
+        private String http(String method, String url, String formBody) {
+            Map<String, String> h = new LinkedHashMap<>();
+            h.put("User-Agent", BiliApi.UA);
+            h.put("Referer", "https://www.bilibili.com/");
+            h.put("Origin", "https://www.bilibili.com");
+            h.put("Accept", "application/json, text/plain, */*");
+            h.put("Accept-Language", "zh-CN,zh;q=0.9");
+            if (formBody != null) h.put("Content-Type", "application/x-www-form-urlencoded");
+            HttpClient.Response res = HttpClient.request(method, url, h,
+                    formBody == null ? null : formBody.getBytes(StandardCharsets.UTF_8), 15000);
+            if (res.error != null && !res.error.isEmpty()) {
+                return "{\"error\":" + JSONObject.quote(res.error) + "}";
+            }
+            if (!res.setCookies.isEmpty()) applyLoginCookies(res.setCookies);
+            if (res.body == null || res.body.isEmpty()) {
+                return "{\"error\":\"服务器返回为空\"}";
+            }
+            return res.body;
+        }
+
+        private void applyLoginCookies(List<String> setCookies) {
+            try {
+                BiliApi.mergeSetCookies(MainActivity.this, setCookies);
+            } catch (Exception ignored) {
+            }
+            try {
+                CookieManager cm = CookieManager.getInstance();
+                for (String sc : setCookies) {
+                    if (sc == null) continue;
+                    String first = sc.split(";")[0].trim();
+                    if (first.startsWith("SESSDATA=") || first.startsWith("bili_jct=")
+                            || first.startsWith("DedeUserID=") || first.startsWith("DedeUserID__ckMd5=")
+                            || first.startsWith("sid=")) {
+                        cm.setCookie("https://www.bilibili.com", first + "; Path=/");
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        }
+
+        /** 申请扫码登录二维码：data.url 为二维码内容，data.qrcode_key 用于轮询 */
+        @JavascriptInterface
+        public String qrGenerate() {
+            return http("GET", "https://passport.bilibili.com/x/passport-login/web/qrcode/generate", null);
+        }
+
+        /** 轮询扫码状态：data.code 0=成功 86101=未扫码 86090=已扫码待确认 86038=已过期；成功时保存 Cookie */
+        @JavascriptInterface
+        public String qrPoll(String qrcodeKey) {
+            try {
+                String url = "https://passport.bilibili.com/x/passport-login/web/qrcode/poll?qrcode_key="
+                        + java.net.URLEncoder.encode(qrcodeKey == null ? "" : qrcodeKey, "UTF-8");
+                return http("GET", url, null);
+            } catch (Exception e) {
+                return "{\"error\":" + JSONObject.quote(String.valueOf(e.getMessage())) + "}";
+            }
+        }
+
+        /** 申请人机验证参数（极验 gt/challenge 与登录 token） */
+        @JavascriptInterface
+        public String captcha() {
+            return http("GET", "https://passport.bilibili.com/x/passport-login/captcha?source=main_web", null);
+        }
+
+        /** 获取 RSA 公钥与盐（密码需加密为 RSA(hash + 密码)） */
+        @JavascriptInterface
+        public String publicKey() {
+            return http("GET", "https://passport.bilibili.com/x/passport-login/web/key", null);
+        }
+
+        /** 密码 RSA 加密：返回 Base64 密文；失败返回 ERR:xxx */
+        @JavascriptInterface
+        public String rsaEncrypt(String text, String pemKey) {
+            try {
+                String base64 = pemKey
+                        .replace("-----BEGIN PUBLIC KEY-----", "")
+                        .replace("-----END PUBLIC KEY-----", "")
+                        .replaceAll("\\s", "");
+                byte[] keyBytes = Base64.decode(base64, Base64.DEFAULT);
+                PublicKey pk = KeyFactory.getInstance("RSA")
+                        .generatePublic(new X509EncodedKeySpec(keyBytes));
+                Cipher cipher = Cipher.getInstance("RSA/ECB/PKCS1Padding");
+                cipher.init(Cipher.ENCRYPT_MODE, pk);
+                byte[] out = cipher.doFinal((text == null ? "" : text).getBytes(StandardCharsets.UTF_8));
+                return Base64.encodeToString(out, Base64.NO_WRAP);
+            } catch (Throwable e) {
+                return "ERR:" + e.getMessage();
+            }
+        }
+
+        /** 账号密码登录（表单已由页面编码）：成功时响应 Set-Cookie 带登录态 */
+        @JavascriptInterface
+        public String passwordLogin(String form) {
+            return http("POST", "https://passport.bilibili.com/x/passport-login/web/login", form == null ? "" : form);
+        }
+
+        /** 发送短信验证码（需先通过极验）：成功返回 data.captcha_key */
+        @JavascriptInterface
+        public String smsSend(String form) {
+            return http("POST", "https://passport.bilibili.com/x/passport-login/web/sms/send", form == null ? "" : form);
+        }
+
+        /** 短信验证码登录：成功时响应 Set-Cookie 带登录态 */
+        @JavascriptInterface
+        public String smsLogin(String form) {
+            return http("POST", "https://passport.bilibili.com/x/passport-login/web/login/sms", form == null ? "" : form);
+        }
+
+        /** 登录成功，关闭登录弹窗（触发 onDismiss 里保存 Cookie 并拉取登录状态） */
+        @JavascriptInterface
+        public void finish() {
+            runOnUiThread(() -> {
+                if (biliLoginDialog != null) biliLoginDialog.dismiss();
+            });
+        }
+    }
+
+    /** 从 Cookie 字符串中取某个 Cookie 的值（不存在返回空串） */
+    private static String cookieValue(String cookie, String name) {
+        if (cookie == null || cookie.isEmpty()) return "";
+        String prefix = name + "=";
+        for (String part : cookie.split(";")) {
+            String p = part.trim();
+            if (p.startsWith(prefix)) return p.substring(prefix.length());
+        }
+        return "";
     }
 
     private void toast(final String message) {
