@@ -1,0 +1,19 @@
+{
+  "name": "BiliNote 移动版",
+  "short_name": "BiliNote",
+  "description": "AI 视频笔记生成工具 · 移动端",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#faf8ff",
+  "theme_color": "#0055d5",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

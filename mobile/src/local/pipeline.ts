@@ -1,0 +1,354 @@
+import { v4 as uuidv4 } from 'uuid'
+import { ApiError } from '../api/errors'
+import type { GenerateNotePayload } from '../api/services'
+import { normalizeBiliInput } from './biliUrl'
+import { loadLocalResult, saveLocalResult, deleteLocalResult } from './db'
+import { invoke } from './native'
+import { summarizeNote } from './llm'
+import {
+  applyScreenshotMarkers,
+  prependSourceLink,
+  replaceContentMarkers,
+} from './postprocess'
+
+export type LocalStatus =
+  | 'PENDING'
+  | 'PARSING'
+  | 'DOWNLOADING'
+  | 'TRANSCRIBING'
+  | 'SUMMARIZING'
+  | 'SAVING'
+  | 'SUCCESS'
+  | 'FAILED'
+
+interface StatusEntry {
+  status: LocalStatus
+  message: string
+}
+
+const STATUS_STORAGE_KEY = 'bilinote-local-statuses'
+const RUNNING_STATUSES: LocalStatus[] = [
+  'PARSING',
+  'DOWNLOADING',
+  'TRANSCRIBING',
+  'SUMMARIZING',
+  'SAVING',
+]
+const ACTIVE_STATUSES: LocalStatus[] = ['PENDING', ...RUNNING_STATUSES]
+
+const statusMap = new Map<string, StatusEntry>()
+
+function loadPersistedStatuses() {
+  try {
+    const raw = localStorage.getItem(STATUS_STORAGE_KEY)
+    if (!raw) return
+    const obj = JSON.parse(raw) as Record<string, StatusEntry>
+    for (const [id, entry] of Object.entries(obj)) {
+      if (!entry || !entry.status) continue
+      if (RUNNING_STATUSES.includes(entry.status)) {
+        // 上次 App 退出/被杀时仍在运行的任务 → 失败，用户可重试；等待中的 PENDING 保留继续排队
+        statusMap.set(id, { status: 'FAILED', message: '应用已退出或任务被中断，请重试' })
+      } else {
+        statusMap.set(id, entry)
+      }
+    }
+    persistStatuses()
+  } catch {
+    /* ignore */
+  }
+}
+
+function persistStatuses() {
+  try {
+    localStorage.setItem(STATUS_STORAGE_KEY, JSON.stringify(Object.fromEntries(statusMap)))
+  } catch {
+    /* ignore */
+  }
+}
+
+loadPersistedStatuses()
+
+export function setStatus(taskId: string, status: LocalStatus, message = '') {
+  statusMap.set(taskId, { status, message })
+  persistStatuses()
+}
+
+export function getStatusEntry(taskId: string): StatusEntry | undefined {
+  return statusMap.get(taskId)
+}
+
+export function hasRunningTask(): boolean {
+  for (const entry of statusMap.values()) {
+    if (RUNNING_STATUSES.includes(entry.status)) return true
+  }
+  return false
+}
+
+export function clearTaskLocal(taskId: string) {
+  cancelledTasks.add(taskId)
+  pausedTasks.delete(taskId)
+  statusMap.delete(taskId)
+  persistStatuses()
+  deleteLocalResult(taskId).catch(() => {})
+}
+
+export function createPendingTask(payload: GenerateNotePayload): string {
+  const taskId = payload.task_id || uuidv4()
+  cancelledTasks.delete(taskId)
+  setStatus(taskId, 'PENDING')
+  return taskId
+}
+
+/* ---------------- 任务级暂停/继续 ---------------- */
+
+const pausedTasks = new Set<string>()
+const cancelledTasks = new Set<string>()
+
+export function pauseTask(taskId: string) {
+  pausedTasks.add(taskId)
+}
+
+export function resumeTask(taskId: string) {
+  pausedTasks.delete(taskId)
+}
+
+export function isTaskPaused(taskId: string): boolean {
+  return pausedTasks.has(taskId)
+}
+
+function delay(ms: number) {
+  return new Promise(resolve => setTimeout(resolve, ms))
+}
+
+async function checkpoint(taskId: string) {
+  if (cancelledTasks.has(taskId)) throw new Error('任务已取消')
+  while (pausedTasks.has(taskId)) {
+    await delay(400)
+    if (cancelledTasks.has(taskId)) throw new Error('任务已取消')
+  }
+}
+
+/** 真正开始执行一个已排队的任务（由用户点击开始触发） */
+export function startTaskNow(taskId: string, payload: GenerateNotePayload) {
+  cancelledTasks.delete(taskId)
+  setStatus(taskId, 'PARSING')
+  void runTask(taskId, payload)
+}
+
+interface BiliInfo {
+  bvid: string
+  cid: number
+  title: string
+  desc: string
+  owner: string
+  cover: string
+  duration: number
+  tname?: string
+  webpage_url: string
+}
+
+interface BiliFetchPayload {
+  info: BiliInfo
+  transcript?: {
+    language: string
+    full_text: string
+    segments: { start: number; end: number; text: string }[]
+    raw?: any
+  }
+}
+
+async function runTask(taskId: string, payload: GenerateNotePayload) {
+  try {
+    const url = normalizeBiliInput(payload.video_url)
+    if (!payload.provider_override || !payload.provider_override.base_url || !payload.provider_override.api_key) {
+      throw new Error('缺少模型服务配置，请先在设置中完成 API Key 与模型配置')
+    }
+
+    await checkpoint(taskId)
+    setStatus(taskId, 'PARSING', '正在解析视频信息与字幕…')
+    const fetched = await invoke<BiliFetchPayload>('biliFetchInfo', { url })
+    await checkpoint(taskId)
+    const info = fetched.info
+    const tags = [info.tname, info.desc ? info.desc.slice(0, 60) : ''].filter(Boolean)
+
+    const audioMeta = {
+      cover_url: info.cover || '',
+      duration: Number(info.duration) || 0,
+      file_path: '',
+      platform: 'bilibili',
+      raw_info: {
+        uploader: info.owner || '',
+        webpage_url: info.webpage_url || url,
+        title: info.title || '',
+        tags,
+      },
+      title: info.title || '未命名视频',
+      video_id: info.bvid || '',
+    }
+
+    let transcript = fetched.transcript
+    if (transcript) {
+      transcript = { ...transcript, raw: transcript.raw ?? null }
+    }
+
+    const durationSec = Number(info.duration) || 0
+    // 长视频自动降低下载清晰度，避免手机存储/流量压力过大
+    const videoQn = durationSec > 1800 ? 16 : durationSec > 600 ? 32 : 64
+
+    // 视觉识别是必须功能：始终下载视频用于抽帧（以及失败时的音轨回退）
+    await checkpoint(taskId)
+    setStatus(taskId, 'DOWNLOADING', '正在下载视频画面…')
+    let videoPath = ''
+    try {
+      const video = await invoke<{ path: string }>('biliDownloadVideo', {
+        bvid: info.bvid,
+        cid: info.cid,
+        qn: videoQn,
+      })
+      videoPath = video.path
+    } catch (videoErr: any) {
+      if (!transcript) throw videoErr
+      // 已有字幕时即使视频下载失败，也允许生成纯文字笔记
+      console.warn('[local] 视频下载失败，跳过画面理解', videoErr)
+    }
+
+    if (!transcript) {
+      await checkpoint(taskId)
+      let audioPath = ''
+      if (videoPath) {
+        setStatus(taskId, 'DOWNLOADING', '正在提取音轨…')
+        try {
+          const audio = await invoke<{ path: string }>('extractAudio', { path: videoPath })
+          audioPath = audio.path
+        } catch (audioErr) {
+          console.warn('[local] 从视频提取音轨失败，回退下载音频流', audioErr)
+        }
+      }
+      if (!audioPath) {
+        setStatus(taskId, 'DOWNLOADING', '正在下载音频…')
+        const audio = await invoke<{ path: string }>('biliDownloadAudio', {
+          bvid: info.bvid,
+          cid: info.cid,
+        })
+        audioPath = audio.path
+      }
+      audioMeta.file_path = audioPath
+      await checkpoint(taskId)
+      setStatus(taskId, 'TRANSCRIBING', '正在语音转写…')
+      const transcriberType = payload.transcriber_type || 'bcut'
+      const tr = await invoke<{
+        language: string
+        full_text: string
+        segments: { start: number; end: number; text: string }[]
+        raw?: any
+      }>('transcribe', {
+        type: transcriberType,
+        audioPath,
+        groqApiKey: transcriberType === 'groq' ? payload.transcriber_api_key || '' : '',
+        openaiApiKey: transcriberType === 'openai' ? payload.transcriber_api_key || '' : '',
+        openaiBaseUrl: payload.transcriber_base_url || '',
+        durationSec,
+      })
+      transcript = {
+        language: tr.language || 'zh',
+        full_text: tr.full_text || '',
+        segments: tr.segments || [],
+        raw: tr.raw ?? null,
+      }
+    }
+
+    if (!transcript.segments?.length && !transcript.full_text) {
+      throw new Error('未获取到视频字幕或语音转写内容')
+    }
+    if (!transcript.segments?.length && transcript.full_text) {
+      transcript.segments = [{ start: 0, end: audioMeta.duration || 0, text: transcript.full_text }]
+    }
+
+    await checkpoint(taskId)
+    let images: string[] = []
+    if (videoPath) {
+      setStatus(taskId, 'DOWNLOADING', '正在抽帧并拼图…')
+      const grid = payload.grid_size && payload.grid_size.length >= 2 ? payload.grid_size : [2, 2]
+      const frames = await invoke<{ images: string[] }>('extractFrames', {
+        path: videoPath,
+        interval: Number(payload.video_interval) || 6,
+        cols: Number(grid[0]) || 2,
+        rows: Number(grid[1]) || 2,
+      })
+      images = frames.images || []
+    }
+
+    await checkpoint(taskId)
+    const provider = payload.provider_override
+    setStatus(taskId, 'SUMMARIZING', '正在调用模型生成笔记…')
+    // Groq 视觉模型单请求最多 3 张图片，其余默认每请求最多 10 张
+    const maxImagesPerRequest = (provider.type || '').toLowerCase() === 'groq' ? 3 : 10
+    let markdown = await summarizeNote({
+      provider: {
+        base_url: provider.base_url,
+        api_key: provider.api_key,
+        name: provider.name,
+        type: provider.type,
+      },
+      model: payload.model_name,
+      title: info.title || '未命名视频',
+      tags,
+      segments: transcript.segments,
+      images,
+      formats: payload.format || [],
+      style: payload.style || 'minimal',
+      extras: payload.extras || '',
+      maxImagesPerRequest,
+      onProgress: msg => setStatus(taskId, 'SUMMARIZING', msg),
+    })
+
+    await checkpoint(taskId)
+    const formats = payload.format || []
+    if (formats.includes('screenshot') && videoPath) {
+      setStatus(taskId, 'SAVING', '正在按时间点截取原片画面…')
+      markdown = await applyScreenshotMarkers(markdown, videoPath)
+    }
+    if (formats.includes('link') || markdown.includes('*Content-') || markdown.includes('Content-[')) {
+      markdown = replaceContentMarkers(markdown, info.webpage_url || url)
+    }
+    markdown = prependSourceLink(markdown, info.webpage_url || url)
+
+    setStatus(taskId, 'SAVING')
+    await saveLocalResult(taskId, {
+      markdown,
+      transcript,
+      audio_meta: audioMeta,
+    })
+    setStatus(taskId, 'SUCCESS')
+  } catch (err: any) {
+    if (cancelledTasks.has(taskId)) return
+    console.error('[local] task failed', taskId, err)
+    setStatus(taskId, 'FAILED', err?.message || '生成失败')
+  } finally {
+    pausedTasks.delete(taskId)
+  }
+}
+
+export async function localTaskStatus(taskId: string) {
+  const entry = statusMap.get(taskId)
+  if (!entry) {
+    const result = await loadLocalResult(taskId)
+    if (result) {
+      return { status: 'SUCCESS' as LocalStatus, task_id: taskId, result }
+    }
+    throw new ApiError('任务记录不存在或已中断，请重试', 500)
+  }
+  if (entry.status === 'FAILED') {
+    throw new ApiError(entry.message || '任务失败', 500)
+  }
+  if (entry.status === 'SUCCESS') {
+    const result = await loadLocalResult(taskId)
+    if (!result) throw new ApiError('任务结果已丢失，请重试', 500)
+    return { status: 'SUCCESS' as LocalStatus, task_id: taskId, result }
+  }
+  return { status: entry.status, message: entry.message, task_id: taskId }
+}
+
+export function isActiveStatus(status: string): boolean {
+  return (ACTIVE_STATUSES as string[]).includes(status)
+}

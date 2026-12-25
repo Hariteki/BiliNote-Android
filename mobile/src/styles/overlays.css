@@ -1,0 +1,324 @@
+/* ============================================================
+   M3 Dialogs
+   ============================================================ */
+
+@keyframes md-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes md-scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes md-slide-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes md-snack-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 12px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+.dialog-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: var(--md-scrim);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  animation: md-fade-in var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-standard);
+}
+
+.dialog {
+  width: 100%;
+  max-width: 360px;
+  max-height: 80vh;
+  max-height: 80dvh;
+  overflow-y: auto;
+  background: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface);
+  border-radius: var(--md-sys-shape-corner-extra-large);
+  padding: 24px;
+  box-shadow: var(--md-elevation-shadow-3);
+  animation: md-scale-in var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-standard);
+}
+
+.dialog-icon {
+  display: flex;
+  justify-content: center;
+  color: var(--md-sys-color-secondary);
+  margin-bottom: 16px;
+}
+
+.dialog-icon .material-symbols-outlined {
+  font-size: 24px;
+  width: 24px;
+  height: 24px;
+}
+
+.dialog-title {
+  font: var(--md-sys-typescale-headline-small);
+  color: var(--md-sys-color-on-surface);
+  text-align: center;
+  margin-bottom: 16px;
+}
+
+.dialog-title.left {
+  text-align: left;
+}
+
+.dialog-content {
+  font: var(--md-sys-typescale-body-medium);
+  color: var(--md-sys-color-on-surface-variant);
+  letter-spacing: 0.25px;
+  white-space: pre-line;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 24px;
+}
+
+.dialog-actions .btn {
+  height: 40px;
+  padding: 0 12px;
+  font: var(--md-sys-typescale-label-large);
+}
+
+/* 视觉 40dp，热区扩展到 48dp（MD3 最小触控目标） */
+.dialog-actions .btn::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
+}
+
+/* ============================================================
+   M3 Modal bottom sheet
+   ============================================================ */
+
+.sheet-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: var(--md-scrim);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  animation: md-fade-in var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-standard);
+}
+
+.bottom-sheet {
+  width: 100%;
+  max-width: 480px;
+  max-height: 85vh;
+  max-height: 85dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--md-sys-color-surface-container-low);
+  color: var(--md-sys-color-on-surface);
+  border-radius: var(--md-sys-shape-corner-extra-large) var(--md-sys-shape-corner-extra-large) 0 0;
+  box-shadow: var(--md-elevation-shadow-3);
+  padding-bottom: var(--safe-bottom);
+  animation: md-slide-up var(--md-sys-motion-duration-medium2) var(--md-sys-motion-easing-emphasized);
+  outline: none;
+}
+
+.sheet-handle {
+  flex-shrink: 0;
+  padding: 16px 0 8px;
+  display: flex;
+  justify-content: center;
+}
+
+.sheet-handle::before {
+  content: '';
+  width: 32px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--md-sys-color-on-surface-variant);
+  opacity: 0.4;
+}
+
+.sheet-title {
+  flex-shrink: 0;
+  padding: 4px 24px 12px;
+  font: var(--md-sys-typescale-title-large);
+  color: var(--md-sys-color-on-surface);
+}
+
+.sheet-content {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: 12px;
+}
+
+/* 弹层底色为 surface-container-low，浮动标签背景需同步，避免出现色块 */
+.bottom-sheet .text-field-label,
+.bottom-sheet .select-field .select-label {
+  background: var(--md-sys-color-surface-container-low);
+}
+
+.sheet-option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 56px;
+  padding: 10px 24px;
+  text-align: left;
+  background: transparent;
+  color: var(--md-sys-color-on-surface);
+  overflow: hidden;
+}
+
+.sheet-option:active {
+  background: var(--md-state-pressed);
+}
+
+.sheet-option .option-radio {
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.sheet-option.selected .option-radio {
+  color: var(--md-sys-color-primary);
+}
+
+.sheet-option .option-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.sheet-option .option-title {
+  font: var(--md-sys-typescale-body-large);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sheet-option .option-sub {
+  font: var(--md-sys-typescale-body-small);
+  color: var(--md-sys-color-on-surface-variant);
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sheet-option.selected .option-title {
+  color: var(--md-sys-color-primary);
+  font-weight: 500;
+}
+
+.sheet-option:disabled {
+  opacity: 0.38;
+}
+
+/* ============================================================
+   M3 Snackbar
+   ============================================================ */
+
+.snackbar {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--snackbar-offset, 96px) + var(--safe-bottom));
+  transform: translateX(-50%);
+  width: calc(100% - 32px);
+  max-width: 440px;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 12px 16px;
+  border-radius: var(--md-sys-shape-corner-extra-small);
+  background: var(--md-snackbar-bg);
+  color: var(--md-snackbar-fg);
+  box-shadow: var(--md-elevation-shadow-3);
+  font: var(--md-sys-typescale-body-medium);
+  animation: md-snack-in var(--md-sys-motion-duration-medium2) var(--md-sys-motion-easing-emphasized);
+}
+
+.snackbar .snackbar-message {
+  flex: 1;
+  min-width: 0;
+  word-break: break-word;
+}
+
+.snackbar .snackbar-action {
+  position: relative;
+  color: var(--md-snackbar-action);
+  font: var(--md-sys-typescale-label-large);
+  padding: 6px 8px;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+
+.snackbar .snackbar-action::before {
+  content: '';
+  position: absolute;
+  inset: -8px -6px;
+}
+
+/* ============================================================
+   Image zoom viewer
+   ============================================================ */
+
+.image-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 1500;
+  background: rgba(0, 0, 0, 0.92);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  animation: md-fade-in 200ms ease;
+}
+
+.image-viewer img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border-radius: 8px;
+}
+
+.image-viewer .viewer-close {
+  position: absolute;
+  top: calc(12px + var(--safe-top));
+  right: 12px;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.image-viewer .viewer-close.icon-btn {
+  color: #fff;
+}

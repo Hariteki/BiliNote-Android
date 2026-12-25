@@ -1,0 +1,11 @@
+.DS_Store
+._*
+*冲突副本*
+
+node_modules/
+dist/
+tsconfig.tsbuildinfo
+
+android/build/
+android/assets/
+*.idsig

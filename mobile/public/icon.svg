@@ -1,0 +1,27 @@
+<svg width="1024" height="1024" viewBox="0 0 1024 1024" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bilinote-bg" x1="96" y1="64" x2="928" y2="960" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FF8EAE"/>
+      <stop offset="1" stop-color="#FB5B87"/>
+    </linearGradient>
+  </defs>
+  <!-- 圆角方形底板 -->
+  <rect width="1024" height="1024" rx="232" fill="url(#bilinote-bg)"/>
+  <!-- 哔哩哔哩小电视：天线 -->
+  <path d="M270 318L168 210" stroke="#FFFFFF" stroke-width="70" stroke-linecap="round"/>
+  <path d="M530 318L628 210" stroke="#FFFFFF" stroke-width="70" stroke-linecap="round"/>
+  <!-- 小电视机身 -->
+  <rect x="108" y="286" width="584" height="452" rx="124" fill="#FFFFFF"/>
+  <!-- 小电视眼睛 -->
+  <rect x="288" y="392" width="76" height="146" rx="38" fill="#F44E7C"/>
+  <rect x="436" y="392" width="76" height="146" rx="38" fill="#F44E7C"/>
+  <!-- 铅笔 -->
+  <g transform="translate(810 706) rotate(45)">
+    <!-- 橡皮 -->
+    <path d="M-46 -147A28 28 0 0 1 -18 -175H18A28 28 0 0 1 46 -147V-119H-46Z" fill="#FFFFFF"/>
+    <!-- 笔杆 -->
+    <path d="M-46 -91A16 16 0 0 1 -30 -107H30A16 16 0 0 1 46 -91V86H-46Z" fill="#FFFFFF"/>
+    <!-- 笔尖 -->
+    <path d="M-40 100H40L13 160C10 167 4 175 0 175C-4 175 -10 167 -13 160Z" fill="#FFFFFF"/>
+  </g>
+</svg>

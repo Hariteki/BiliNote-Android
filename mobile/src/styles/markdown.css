@@ -1,0 +1,303 @@
+/* ============================================================
+   Markdown 笔记正文
+   ============================================================ */
+
+.markdown-body {
+  font: var(--md-sys-typescale-body-large);
+  line-height: 1.65;
+  color: var(--md-sys-color-on-surface);
+  letter-spacing: 0.2px;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.markdown-body > :first-child {
+  margin-top: 0;
+}
+
+.markdown-body h1,
+.markdown-body h2,
+.markdown-body h3,
+.markdown-body h4,
+.markdown-body h5,
+.markdown-body h6 {
+  color: var(--md-sys-color-on-surface);
+  line-height: 1.4;
+  font-weight: 700;
+  scroll-margin-top: 16px;
+}
+
+.markdown-body h1 {
+  font-size: 24px;
+  margin: 24px 0 14px;
+  color: var(--md-sys-color-primary);
+}
+
+.markdown-body h2 {
+  font-size: 22px;
+  margin: 26px 0 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+  color: var(--md-sys-color-primary);
+}
+
+.markdown-body h3 {
+  font-size: 16px;
+  margin: 20px 0 8px;
+  color: var(--md-sys-color-primary);
+}
+
+.markdown-body h4 {
+  font-size: 14px;
+  margin: 16px 0 6px;
+}
+
+.markdown-body p {
+  margin: 12px 0;
+}
+
+.markdown-body strong {
+  font-weight: 700;
+  color: var(--md-sys-color-primary);
+}
+
+.markdown-body a {
+  color: var(--md-sys-color-primary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  word-break: break-all;
+}
+
+.markdown-body .md-external-icon {
+  display: inline-block;
+  vertical-align: -2px;
+  margin-left: 2px;
+}
+
+.markdown-body .origin-link {
+  display: inline-flex;
+  margin: 2px 0;
+}
+
+.markdown-body a.origin-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 10px 2px 6px;
+  border-radius: 9999px;
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+  text-decoration: none;
+  font: var(--md-sys-typescale-label-medium);
+}
+
+.markdown-body a.origin-pill .material-symbols-outlined {
+  font-size: 16px;
+  width: 16px;
+  height: 16px;
+}
+
+.markdown-body ul,
+.markdown-body ol {
+  margin: 12px 0;
+  padding-left: 22px;
+}
+
+.markdown-body ul {
+  list-style: disc;
+}
+
+.markdown-body ol {
+  list-style: decimal;
+}
+
+.markdown-body li {
+  margin: 4px 0;
+}
+
+.markdown-body li > p {
+  margin: 4px 0;
+}
+
+.markdown-body .fake-heading {
+  margin: 18px 0 8px;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--md-sys-color-primary);
+}
+
+.markdown-body blockquote {
+  margin: 14px 0;
+  padding: 10px 14px;
+  border-left: 4px solid var(--md-sys-color-primary);
+  border-radius: 0 8px 8px 0;
+  background: var(--md-sys-color-surface-container-low);
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.markdown-body blockquote p {
+  margin: 4px 0;
+}
+
+.markdown-body hr {
+  border: none;
+  height: 1px;
+  background: var(--md-sys-color-outline-variant);
+  margin: 24px 0;
+}
+
+.markdown-body code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.88em;
+}
+
+.markdown-body :not(pre) > code {
+  background: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface);
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.markdown-body .code-block {
+  margin: 16px 0;
+  border-radius: var(--md-sys-shape-corner-medium);
+  overflow: hidden;
+  background: #1e1e2e;
+  color: #e4e4ef;
+}
+
+.markdown-body .code-block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 8px 6px 14px;
+  background: #181825;
+  color: #a6adc8;
+  font: var(--md-sys-typescale-label-small);
+  letter-spacing: 0.5px;
+}
+
+.markdown-body .code-copy-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  color: #cdd6f4;
+  font: var(--md-sys-typescale-label-small);
+}
+
+.markdown-body .code-copy-btn::before {
+  content: '';
+  position: absolute;
+  inset: -8px -6px;
+}
+
+.markdown-body .code-copy-btn .material-symbols-outlined {
+  font-size: 16px;
+  width: 16px;
+  height: 16px;
+}
+
+.markdown-body .code-copy-btn:active {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.markdown-body pre {
+  margin: 0;
+  padding: 12px 14px;
+  overflow-x: auto;
+  font-size: 12.5px;
+  line-height: 20px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.markdown-body .table-wrap {
+  margin: 16px 0;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-corner-small);
+}
+
+.markdown-body table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.markdown-body th,
+.markdown-body td {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+  text-align: left;
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+.markdown-body th {
+  background: var(--md-sys-color-surface-container);
+  font-weight: 500;
+  color: var(--md-sys-color-on-surface);
+}
+
+.markdown-body tr:last-child td {
+  border-bottom: none;
+}
+
+.markdown-body .md-image-wrap {
+  margin: 18px 0;
+  display: flex;
+  justify-content: center;
+}
+
+.markdown-body .md-image-wrap img {
+  max-width: 100%;
+  max-height: 420px;
+  border-radius: var(--md-sys-shape-corner-medium);
+  box-shadow: var(--md-elevation-shadow-1);
+  cursor: zoom-in;
+}
+
+.markdown-body .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 4px 0;
+}
+
+/* 紧凑模式（AI 问答气泡内） */
+.markdown-body.compact {
+  font: var(--md-sys-typescale-body-medium);
+  line-height: 21px;
+  letter-spacing: 0.1px;
+}
+
+.markdown-body.compact h1,
+.markdown-body.compact h2,
+.markdown-body.compact h3 {
+  font-size: 15px;
+  margin: 12px 0 6px;
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.markdown-body.compact p {
+  margin: 6px 0;
+}
+
+.markdown-body.compact ul,
+.markdown-body.compact ol {
+  margin: 6px 0;
+  padding-left: 18px;
+}
+
+.markdown-body.compact .code-block {
+  margin: 8px 0;
+}
+
+.markdown-body.compact .table-wrap {
+  margin: 8px 0;
+}

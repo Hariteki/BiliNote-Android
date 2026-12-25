@@ -1,0 +1,274 @@
+/* ============================================================
+   M3 Top app bar (small)
+   ============================================================ */
+
+.top-app-bar {
+  flex-shrink: 0;
+  background: var(--md-sys-color-surface);
+  color: var(--md-sys-color-on-surface);
+  padding-top: var(--safe-top);
+  z-index: 20;
+}
+
+.top-app-bar.scrolled {
+  background: var(--md-sys-color-surface-container);
+}
+
+.top-app-bar .icon-btn {
+  color: var(--md-sys-color-on-surface);
+}
+
+.top-app-bar-row {
+  height: var(--md-comp-top-app-bar-height);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px;
+}
+
+.top-app-bar-title {
+  flex: 1;
+  min-width: 0;
+  font: var(--md-sys-typescale-title-large);
+  letter-spacing: 0;
+  padding-left: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.top-app-bar-row.has-leading .top-app-bar-title {
+  padding-left: 0;
+}
+
+.top-app-bar-subtitle {
+  font: var(--md-sys-typescale-body-small);
+  color: var(--md-sys-color-on-surface-variant);
+  margin-top: 2px;
+}
+
+.top-app-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  flex-shrink: 0;
+}
+
+/* ============================================================
+   M3 Navigation bar
+   ============================================================ */
+
+.nav-bar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: stretch;
+  height: calc(var(--md-comp-nav-bar-height) + var(--safe-bottom));
+  padding-bottom: var(--safe-bottom);
+  background: var(--md-sys-color-surface-container);
+  border-top: 1px solid transparent;
+  z-index: 30;
+}
+
+.nav-item {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 12px 0 16px;
+  color: var(--md-sys-color-on-surface-variant);
+  position: relative;
+  border-radius: 16px;
+  transition: color var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-standard);
+}
+
+.nav-item::before {
+  content: '';
+  position: absolute;
+  inset: 6px 8px;
+  border-radius: 16px;
+  background: transparent;
+  transition: background var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-standard);
+}
+
+.nav-item:active::before {
+  background: var(--md-state-pressed);
+}
+
+.nav-indicator {
+  position: relative;
+  width: 64px;
+  height: 32px;
+  border-radius: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-standard);
+}
+
+.nav-item .nav-label {
+  font: var(--md-sys-typescale-label-medium);
+  letter-spacing: 0.5px;
+  position: relative;
+  z-index: 1;
+}
+
+.nav-item.active {
+  color: var(--md-sys-color-on-surface);
+}
+
+.nav-item.active .nav-indicator {
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+
+.nav-badge {
+  position: absolute;
+  top: 4px;
+  left: calc(50% + 8px);
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--md-sys-color-error);
+  color: var(--md-sys-color-on-error);
+  font: var(--md-sys-typescale-label-small);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2;
+}
+
+
+
+/* ============================================================
+   M3 Tabs (primary)
+   ============================================================ */
+
+.tabs {
+  flex-shrink: 0;
+  display: flex;
+  align-items: stretch;
+  height: 48px;
+  background: var(--md-sys-color-surface);
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.tab {
+  flex: 1;
+  min-width: 72px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  position: relative;
+  font: var(--md-sys-typescale-title-small);
+  letter-spacing: 0.1px;
+  color: var(--md-sys-color-on-surface-variant);
+  background: transparent;
+  border: none;
+  padding: 0 12px;
+  white-space: nowrap;
+}
+
+.tab .material-symbols-outlined {
+  font-size: 20px;
+  width: 20px;
+  height: 20px;
+}
+
+.tab::after {
+  content: '';
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 0;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: transparent;
+  transition: background var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-standard);
+}
+
+.tab.active {
+  color: var(--md-sys-color-primary);
+}
+
+.tab.active::after {
+  background: var(--md-sys-color-primary);
+}
+
+.tab:active {
+  background: var(--md-state-pressed);
+}
+
+.tab .tab-badge {
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+  font: var(--md-sys-typescale-label-small);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ============================================================
+   Section header
+   ============================================================ */
+
+.section-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 4px 8px;
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--md-sys-typescale-label-large);
+  letter-spacing: 0.1px;
+}
+
+.section-header .material-symbols-outlined {
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.section-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.section-title-row h2 {
+  font: var(--md-sys-typescale-title-medium);
+  color: var(--md-sys-color-on-surface);
+}
+
+/* Sticky bottom action bar (mobile form primary action) */
+.action-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 12px 16px calc(12px + var(--safe-bottom));
+  background: var(--md-sys-color-surface);
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+  display: flex;
+  gap: 12px;
+  z-index: 15;
+}
+
+.action-bar .btn {
+  flex: 1;
+}
