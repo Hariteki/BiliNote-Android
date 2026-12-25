@@ -169,6 +169,9 @@ async function runTask(taskId: string, payload: GenerateNotePayload) {
     if (!payload.provider_override || !payload.provider_override.base_url || !payload.provider_override.api_key) {
       throw new Error('缺少模型服务配置，请先在设置中完成 API Key 与模型配置')
     }
+    // 「原片截图」决定是否带图（画面理解）：未勾选时不下载视频、不抽帧、不把画面发给模型，只生成纯文字笔记
+    const formats = payload.format || []
+    const wantScreenshot = formats.includes('screenshot')
 
     await checkpoint(taskId)
     setStatus(taskId, 'PARSING', '正在解析视频信息与字幕…')
@@ -201,21 +204,23 @@ async function runTask(taskId: string, payload: GenerateNotePayload) {
     // 长视频自动降低下载清晰度，避免手机存储/流量压力过大
     const videoQn = durationSec > 1800 ? 16 : durationSec > 600 ? 32 : 64
 
-    // 视觉识别是必须功能：始终下载视频用于抽帧（以及失败时的音轨回退）
-    await checkpoint(taskId)
-    setStatus(taskId, 'DOWNLOADING', '正在下载视频画面…')
+    // 勾选了「原片截图」才下载视频用于抽帧（失败且已有字幕时回退纯文字）
     let videoPath = ''
-    try {
-      const video = await invoke<{ path: string }>('biliDownloadVideo', {
-        bvid: info.bvid,
-        cid: info.cid,
-        qn: videoQn,
-      })
-      videoPath = video.path
-    } catch (videoErr: any) {
-      if (!transcript) throw videoErr
-      // 已有字幕时即使视频下载失败，也允许生成纯文字笔记
-      console.warn('[local] 视频下载失败，跳过画面理解', videoErr)
+    if (wantScreenshot) {
+      await checkpoint(taskId)
+      setStatus(taskId, 'DOWNLOADING', '正在下载视频画面…')
+      try {
+        const video = await invoke<{ path: string }>('biliDownloadVideo', {
+          bvid: info.bvid,
+          cid: info.cid,
+          qn: videoQn,
+        })
+        videoPath = video.path
+      } catch (videoErr: any) {
+        if (!transcript) throw videoErr
+        // 已有字幕时即使视频下载失败，也允许生成纯文字笔记
+        console.warn('[local] 视频下载失败，跳过画面理解', videoErr)
+      }
     }
 
     let noAudioTrack = false
@@ -284,7 +289,9 @@ async function runTask(taskId: string, payload: GenerateNotePayload) {
       if (!videoPath) {
         throw new Error(
           noAudioTrack
-            ? '该视频没有音轨，且画面下载失败，无法生成笔记'
+            ? wantScreenshot
+              ? '该视频没有音轨，且画面下载失败，无法生成笔记'
+              : '该视频没有音轨，且未勾选「原片截图」（画面理解），无法生成笔记。请勾选「原片截图」后重试'
             : '未获取到视频字幕或语音转写内容',
         )
       }
@@ -296,7 +303,7 @@ async function runTask(taskId: string, payload: GenerateNotePayload) {
 
     await checkpoint(taskId)
     let images: string[] = []
-    if (videoPath) {
+    if (wantScreenshot && videoPath) {
       setStatus(taskId, 'DOWNLOADING', '正在抽帧并拼图…')
       const grid = payload.grid_size && payload.grid_size.length >= 2 ? payload.grid_size : [2, 2]
       const frames = await invoke<{ images: string[] }>('extractFrames', {
@@ -325,7 +332,7 @@ async function runTask(taskId: string, payload: GenerateNotePayload) {
       tags,
       segments: transcript.segments,
       images,
-      formats: payload.format || [],
+      formats,
       style: payload.style || 'minimal',
       extras: payload.extras || '',
       maxImagesPerRequest,
@@ -333,8 +340,7 @@ async function runTask(taskId: string, payload: GenerateNotePayload) {
     })
 
     await checkpoint(taskId)
-    const formats = payload.format || []
-    if (formats.includes('screenshot') && videoPath) {
+    if (wantScreenshot && videoPath) {
       setStatus(taskId, 'SAVING', '正在按时间点截取原片画面…')
       markdown = await applyScreenshotMarkers(markdown, videoPath)
     }
