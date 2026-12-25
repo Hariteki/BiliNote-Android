@@ -154,6 +154,20 @@ export default function FavoritesPage() {
     void loadFolderVideos(folder, 1)
   }
 
+  // 返回键：在某个收藏夹内（二级视图）时，返回 = 回到收藏夹列表（由 App 的全局返回处理器调用）
+  useEffect(() => {
+    if (!activeFolder) return
+    ;(window as any).__bilinoteOverlayBack = () => {
+      setActiveFolder(null)
+      setVideos([])
+      return true
+    }
+    return () => {
+      delete (window as any).__bilinoteOverlayBack
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeFolder])
+
   /** 队列/正在识别/已完成的视频视为已处理，避免重复加入 */
   const processedBvids = useMemo(() => {
     const set = new Set<string>()
