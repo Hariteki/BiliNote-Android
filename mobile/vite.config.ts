@@ -29,12 +29,13 @@ export default defineConfig({
     host: '0.0.0.0',
     port: 5174,
     proxy: {
+      // 开发代理目标：本地后端地址，可用环境变量 BILINOTE_API_TARGET 覆盖
       '/api': {
-        target: 'http://127.0.0.1:3015',
+        target: process.env.BILINOTE_API_TARGET || 'http://127.0.0.1:3015',
         changeOrigin: true,
       },
       '/static': {
-        target: 'http://127.0.0.1:3015',
+        target: process.env.BILINOTE_API_TARGET || 'http://127.0.0.1:3015',
         changeOrigin: true,
       },
     },
