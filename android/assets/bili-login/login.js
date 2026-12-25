@@ -403,7 +403,7 @@
     var phone = $('smsPhone').value.trim();
     var errEl = $('smsError');
     errEl.textContent = '';
-    if (!/^1\d{10}$/.test(phone)) {
+    if (!/^1[3-9]\d{9}$/.test(phone)) {
       errEl.textContent = '请输入正确的 11 位手机号';
       return;
     }
@@ -413,13 +413,15 @@
         var res = call(
           'smsSend',
           form({
-            cid: 1,
+            // 新版接口 cid 传国际区号（中国大陆 86），不是旧接口的国家 id（1）
+            cid: 86,
             tel: phone,
             source: 'main_web',
             token: token,
             challenge: challenge,
             validate: v.geetest_validate,
             seccode: v.geetest_seccode,
+            go_url: 'https://www.bilibili.com',
           }),
         );
         if (res && res.code === 0 && res.data && res.data.captcha_key) {
@@ -467,7 +469,7 @@
     var code = $('smsCode').value.trim();
     var errEl = $('smsError');
     errEl.textContent = '';
-    if (!/^1\d{10}$/.test(phone)) {
+    if (!/^1[3-9]\d{9}$/.test(phone)) {
       errEl.textContent = '请输入正确的 11 位手机号';
       return;
     }
@@ -483,7 +485,7 @@
     var res = call(
       'smsLogin',
       form({
-        cid: 1,
+        cid: 86,
         tel: phone,
         code: code,
         source: 'main_web',
