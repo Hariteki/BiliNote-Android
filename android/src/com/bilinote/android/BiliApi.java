@@ -436,7 +436,7 @@ public class BiliApi {
         JSONObject dash = data.optJSONObject("dash");
         if (dash == null) throw new IllegalStateException("该视频没有 DASH 音频流");
         JSONArray audios = dash.optJSONArray("audio");
-        if (audios == null || audios.length() == 0) throw new IllegalStateException("未找到可用音频流");
+        if (audios == null || audios.length() == 0) throw new IllegalStateException("NO_AUDIO_TRACK:未找到可用音频流");
         JSONObject best = null;
         long bestScore = -1;
         for (int i = 0; i < audios.length(); i++) {
@@ -450,7 +450,7 @@ public class BiliApi {
                 best = a;
             }
         }
-        if (best == null) throw new IllegalStateException("未找到可用音频流");
+        if (best == null) throw new IllegalStateException("NO_AUDIO_TRACK:未找到可用音频流");
         List<String> urls = new ArrayList<>();
         urls.add(best.optString("baseUrl", best.optString("base_url", "")));
         JSONArray backups = best.optJSONArray("backupUrl");

@@ -9,6 +9,7 @@ import { useSnackbar } from '../components/Snackbar'
 import { errorMessage } from '../api/client'
 import { fetchProviderModelsDirect } from '../api/services'
 import { probeModelVision } from '../local/providers'
+import { filterVisionModels } from '../local/modelFilter'
 import {
   androidTranscriberOptions,
   cloudProviderPresets,
@@ -119,8 +120,8 @@ export default function OnboardingPage() {
         api_key: key,
         name: preset.name,
       })
-      const fetched = normalizeModelNames(data)
-      nextModels = dedupe([...preset.models, ...fetched])
+      // 只展示可能支持视觉输入的模型
+      nextModels = dedupe(filterVisionModels(presetId, [...preset.models, ...normalizeModelNames(data)]))
       if (!nextModels.length) {
         setStepError('未获取到模型列表')
         return

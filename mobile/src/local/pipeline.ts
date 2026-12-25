@@ -128,6 +128,12 @@ async function checkpoint(taskId: string) {
   }
 }
 
+/** 原生层用 NO_AUDIO_TRACK: 前缀标记「视频确实没有音轨」的错误 */
+function isNoAudioError(err: any): boolean {
+  const msg = String(err?.message || err || '')
+  return msg.includes('NO_AUDIO_TRACK') || msg.includes('没有音轨') || msg.includes('未读取到音轨数据') || msg.includes('未找到可用音频流')
+}
+
 /** 真正开始执行一个已排队的任务（由用户点击开始触发） */
 export function startTaskNow(taskId: string, payload: GenerateNotePayload) {
   cancelledTasks.delete(taskId)
@@ -212,6 +218,7 @@ async function runTask(taskId: string, payload: GenerateNotePayload) {
       console.warn('[local] 视频下载失败，跳过画面理解', videoErr)
     }
 
+    let noAudioTrack = false
     if (!transcript) {
       await checkpoint(taskId)
       let audioPath = ''
@@ -221,46 +228,69 @@ async function runTask(taskId: string, payload: GenerateNotePayload) {
           const audio = await invoke<{ path: string }>('extractAudio', { path: videoPath })
           audioPath = audio.path
         } catch (audioErr) {
-          console.warn('[local] 从视频提取音轨失败，回退下载音频流', audioErr)
+          if (isNoAudioError(audioErr)) {
+            noAudioTrack = true
+          } else {
+            console.warn('[local] 从视频提取音轨失败，回退下载音频流', audioErr)
+          }
         }
       }
-      if (!audioPath) {
+      if (!noAudioTrack && !audioPath) {
         setStatus(taskId, 'DOWNLOADING', '正在下载音频…')
-        const audio = await invoke<{ path: string }>('biliDownloadAudio', {
-          bvid: info.bvid,
-          cid: info.cid,
-        })
-        audioPath = audio.path
+        try {
+          const audio = await invoke<{ path: string }>('biliDownloadAudio', {
+            bvid: info.bvid,
+            cid: info.cid,
+          })
+          audioPath = audio.path
+        } catch (audioErr) {
+          if (!isNoAudioError(audioErr)) throw audioErr
+          noAudioTrack = true
+        }
       }
-      audioMeta.file_path = audioPath
-      await checkpoint(taskId)
-      setStatus(taskId, 'TRANSCRIBING', '正在语音转写…')
-      const transcriberType = payload.transcriber_type || 'bcut'
-      const tr = await invoke<{
-        language: string
-        full_text: string
-        segments: { start: number; end: number; text: string }[]
-        raw?: any
-      }>('transcribe', {
-        type: transcriberType,
-        audioPath,
-        groqApiKey: transcriberType === 'groq' ? payload.transcriber_api_key || '' : '',
-        openaiApiKey: transcriberType === 'openai' ? payload.transcriber_api_key || '' : '',
-        openaiBaseUrl: payload.transcriber_base_url || '',
-        durationSec,
-      })
-      transcript = {
-        language: tr.language || 'zh',
-        full_text: tr.full_text || '',
-        segments: tr.segments || [],
-        raw: tr.raw ?? null,
+      if (noAudioTrack) {
+        // 视频没有音轨：跳过语音转写，仅靠画面截图生成笔记
+        setStatus(taskId, 'DOWNLOADING', '该视频没有音轨，跳过语音转写…')
+        console.warn('[local] 视频没有音轨，跳过转写，回退纯画面笔记')
+      } else {
+        audioMeta.file_path = audioPath
+        await checkpoint(taskId)
+        setStatus(taskId, 'TRANSCRIBING', '正在语音转写…')
+        const transcriberType = payload.transcriber_type || 'bcut'
+        const tr = await invoke<{
+          language: string
+          full_text: string
+          segments: { start: number; end: number; text: string }[]
+          raw?: any
+        }>('transcribe', {
+          type: transcriberType,
+          audioPath,
+          groqApiKey: transcriberType === 'groq' ? payload.transcriber_api_key || '' : '',
+          openaiApiKey: transcriberType === 'openai' ? payload.transcriber_api_key || '' : '',
+          openaiBaseUrl: payload.transcriber_base_url || '',
+          durationSec,
+        })
+        transcript = {
+          language: tr.language || 'zh',
+          full_text: tr.full_text || '',
+          segments: tr.segments || [],
+          raw: tr.raw ?? null,
+        }
       }
     }
 
-    if (!transcript.segments?.length && !transcript.full_text) {
-      throw new Error('未获取到视频字幕或语音转写内容')
-    }
-    if (!transcript.segments?.length && transcript.full_text) {
+    const hasTranscriptText = !!transcript && ((transcript.segments?.length || 0) > 0 || !!transcript.full_text)
+    if (!hasTranscriptText) {
+      if (!videoPath) {
+        throw new Error(
+          noAudioTrack
+            ? '该视频没有音轨，且画面下载失败，无法生成笔记'
+            : '未获取到视频字幕或语音转写内容',
+        )
+      }
+      // 没有音轨 / 转写内容为空：允许仅根据画面截图生成笔记
+      transcript = { language: 'zh', full_text: '', segments: [], raw: null }
+    } else if (!transcript.segments?.length && transcript.full_text) {
       transcript.segments = [{ start: 0, end: audioMeta.duration || 0, text: transcript.full_text }]
     }
 

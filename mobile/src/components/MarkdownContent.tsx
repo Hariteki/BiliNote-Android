@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useState } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import ReactMarkdown from 'react-markdown'
 import gfm from 'remark-gfm'
@@ -13,6 +13,31 @@ import { useSnackbar } from './Snackbar'
 
 const remarkPlugins = [gfm, remarkMath]
 const rehypePlugins = [rehypeKatex, rehypeSlug]
+
+const DATA_IMAGE_RE = /data:image\/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]+/g
+
+/**
+ * 笔记里的原片截图以 base64 data URI 内嵌，单篇可达数 MB～十几 MB。
+ * 直接交给 Markdown 解析器会阻塞主线程数秒（历史笔记点开卡住）。
+ * 这里先把 data URI 替换为短路径占位符，渲染 img 时再还原真实地址，
+ * 让解析器只处理很小的文本。
+ */
+function extractDataImages(markdown: string): {
+  short: string
+  images: Map<string, string>
+} {
+  if (!markdown || !markdown.includes('data:image/')) {
+    return { short: markdown, images: new Map() }
+  }
+  const images = new Map<string, string>()
+  let index = 0
+  const short = markdown.replace(DATA_IMAGE_RE, match => {
+    const token = `/local-img/${index++}`
+    images.set(token, match)
+    return token
+  })
+  return { short, images }
+}
 
 interface MarkdownContentProps {
   content: string
@@ -46,6 +71,9 @@ function scrollToAnchor(href: string) {
 function MarkdownContent({ content, compact }: MarkdownContentProps) {
   const [zoomSrc, setZoomSrc] = useState<string | null>(null)
   const { show } = useSnackbar()
+  const { short: shortContent, images } = useMemo(() => extractDataImages(content), [content])
+  const imageMapRef = useRef(images)
+  imageMapRef.current = images
 
   useEffect(() => {
     if (!zoomSrc) return
@@ -109,14 +137,15 @@ function MarkdownContent({ content, compact }: MarkdownContentProps) {
       },
       img: ({ src, alt, ...props }: any) => {
         if (!src) return null
+        const resolved = imageMapRef.current.get(src) || src
         return (
           <span className="md-image-wrap">
             <img
               {...props}
-              src={src}
+              src={resolved}
               alt={alt || ''}
               loading="lazy"
-              onClick={() => setZoomSrc(src)}
+              onClick={() => setZoomSrc(resolved)}
             />
           </span>
         )
@@ -204,7 +233,7 @@ function MarkdownContent({ content, compact }: MarkdownContentProps) {
           rehypePlugins={rehypePlugins}
           components={components}
         >
-          {content || ''}
+          {shortContent || ''}
         </ReactMarkdown>
       </div>
       {zoomSrc &&

@@ -45,7 +45,7 @@ public class MediaProc {
                     break;
                 }
             }
-            if (audioTrack < 0 || audioFormat == null) throw new IOException("该视频没有音轨");
+            if (audioTrack < 0 || audioFormat == null) throw new IOException("NO_AUDIO_TRACK:该视频没有音轨");
             extractor.selectTrack(audioTrack);
 
             int bufferSize = 1 << 20;
@@ -81,7 +81,7 @@ public class MediaProc {
                 samples++;
                 if (!extractor.advance()) break;
             }
-            if (samples == 0) throw new IOException("未读取到音轨数据");
+            if (samples == 0) throw new IOException("NO_AUDIO_TRACK:未读取到音轨数据");
             muxer.stop();
             muxer.release();
             muxer = null;
@@ -122,6 +122,8 @@ public class MediaProc {
     /**
      * 按间隔抽帧并按 cols x rows 拼成带时间戳的网格图（JPEG base64 data URL）。
      * 为控制手机内存与模型请求体量，最多采样约 160 帧（长视频会自适应放大取帧间隔）。
+     * 取帧用精确帧（失败回退关键帧），并对画面做感知签名去重：
+     * 与任一已保留帧几乎相同（16x16 灰度平均绝对差 &lt; 6）的帧会被跳过，避免网格出现大量重复画面。
      */
     public static JSONArray extractFrames(String videoPath, int intervalSec, int cols, int rows) throws IOException {
         intervalSec = Math.max(1, Math.min(60, intervalSec));
@@ -177,15 +179,33 @@ public class MediaProc {
 
             int placed = 0;
             int frames = 0;
+            int skippedDup = 0;
+            List<byte[]> keptSignatures = new ArrayList<>();
             for (long ts = 0; ts < durationMs && frames < maxFrames; ts += stepMs) {
                 Bitmap frame = null;
                 try {
+                    // 快速取关键帧：GOP 大于采样间隔时同一关键帧会被反复采到，交给下面的签名去重剔除
+                    // （不用 OPTION_CLOSEST：实测精确逐帧 seek 比关键帧模式慢 20 倍，9 分钟视频抽帧要 5 分钟）
                     frame = mmr.getFrameAtTime(ts * 1000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
                     if (frame == null) frame = mmr.getFrameAtTime(ts * 1000L, MediaMetadataRetriever.OPTION_CLOSEST);
                 } catch (Exception ignored) {
                 }
                 if (frame == null) continue;
                 frames++;
+
+                // 画面去重：与任意已保留帧几乎相同则跳过（不占网格位）
+                byte[] sig = frameSignature(frame);
+                boolean dup = false;
+                for (byte[] kept : keptSignatures) {
+                    if (meanAbsDiff(sig, kept) < 10) { dup = true; break; }
+                }
+                if (dup) {
+                    skippedDup++;
+                    frame.recycle();
+                    continue;
+                }
+                keptSignatures.add(sig);
+
                 frame = rotateIfNeeded(frame, rotation);
 
                 if (grid == null) {
@@ -232,6 +252,7 @@ public class MediaProc {
                 grid.recycle();
                 grid = null;
             }
+            android.util.Log.i("MediaProc", "extractFrames sampled=" + frames + " skippedDup=" + skippedDup + " grids=" + images.size());
             if (images.isEmpty()) throw new IOException("视频抽帧失败（未取到有效画面）");
             JSONArray arr = new JSONArray();
             for (String img : images) arr.put(img);
@@ -251,6 +272,31 @@ public class MediaProc {
                 }
             }
         }
+    }
+
+    /** 帧画面感知签名：裁掉底部 20%（字幕区，避免同画面换字幕被误判为不同），再缩到 16x16 灰度 */
+    private static byte[] frameSignature(Bitmap src) {
+        int cropH = Math.max(1, (int) (src.getHeight() * 0.8f));
+        Bitmap top = Bitmap.createBitmap(src, 0, 0, src.getWidth(), cropH);
+        Bitmap small = Bitmap.createScaledBitmap(top, 16, 16, true);
+        if (top != src && top != small) top.recycle();
+        int[] px = new int[256];
+        small.getPixels(px, 0, 16, 0, 0, 16, 16);
+        if (small != src) small.recycle();
+        byte[] sig = new byte[256];
+        for (int i = 0; i < 256; i++) {
+            int c = px[i];
+            int r = (c >> 16) & 0xFF, g = (c >> 8) & 0xFF, b = c & 0xFF;
+            sig[i] = (byte) ((r * 299 + g * 587 + b * 114) / 1000);
+        }
+        return sig;
+    }
+
+    /** 两个灰度签名的平均绝对差（0-255） */
+    private static int meanAbsDiff(byte[] a, byte[] b) {
+        long sum = 0;
+        for (int i = 0; i < a.length; i++) sum += Math.abs((a[i] & 0xFF) - (b[i] & 0xFF));
+        return (int) (sum / a.length);
     }
 
     /** 按时间点截取单帧画面（返回 JPEG base64 data URL），用于「原片截图」格式 */

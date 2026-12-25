@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import NavigationBar from './components/NavigationBar'
+import RunningNotice from './components/RunningNotice'
 import Icon from './components/Icon'
 import { SnackbarProvider } from './components/Snackbar'
 import { useBackendCheck } from './hooks/useBackendCheck'
@@ -136,6 +137,7 @@ function AppShell() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </main>
+      <RunningNotice />
       {showNav && <NavigationBar />}
     </div>
   )

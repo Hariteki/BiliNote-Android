@@ -130,6 +130,7 @@ export default function HistoryPage() {
   const updateTaskContent = useTaskStore(state => state.updateTaskContent)
 
   const entries = useQueueStore(state => state.entries)
+  const startQueue = useQueueStore(state => state.startQueue)
   const updateQueuePayload = useQueueStore(state => state.updatePayload)
   const removeQueueEntry = useQueueStore(state => state.removeEntry)
 
@@ -299,12 +300,16 @@ export default function HistoryPage() {
     .map(e => e.taskId)
 
   const handleBatchStart = () => {
-    const err = startBatchQueuedTasks(selectedWaitingIds)
-    if (err) {
-      show(err)
+    const res = startBatchQueuedTasks(selectedWaitingIds)
+    if ('error' in res) {
+      show(res.error)
       return
     }
     cancelSelection()
+    if ('queued' in res) {
+      show('已加入排队，前面的任务完成后会自动开始')
+      return
+    }
     show('已开始批量识别')
   }
 
@@ -431,9 +436,13 @@ export default function HistoryPage() {
   }
 
   const handleStartTask = (taskId: string) => {
-    const err = tryStartQueuedTask(taskId)
-    if (err) {
-      show(err)
+    const res = tryStartQueuedTask(taskId)
+    if ('error' in res) {
+      show(res.error)
+      return
+    }
+    if ('queued' in res) {
+      show('已加入排队，前面的任务完成后会自动开始')
       return
     }
     updateTaskContent(taskId, { status: 'PARSING', statusMessage: '' })
@@ -464,9 +473,13 @@ export default function HistoryPage() {
     }
     const ids = waitingTasks.map(t => t.id)
     if (ids.length === 0) return
-    const err = startBatchQueuedTasks(ids)
-    if (err) {
-      show(err)
+    const res = startBatchQueuedTasks(ids)
+    if ('error' in res) {
+      show(res.error)
+      return
+    }
+    if ('queued' in res) {
+      show('已加入排队，前面的任务完成后会自动开始')
       return
     }
     show('已开始全部识别')
@@ -481,7 +494,9 @@ export default function HistoryPage() {
       ? paused
         ? '已暂停'
         : phaseForStatus(task.status).loadingTitle
-      : '等待开始'
+      : startQueue.includes(task.id)
+        ? '已排队，等待自动开始'
+        : '等待开始'
     return (
       <div
         key={task.id}

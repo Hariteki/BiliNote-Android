@@ -10,6 +10,7 @@ import { useSnackbar } from '../../components/Snackbar'
 import { errorMessage } from '../../api/client'
 import { fetchProviderModelsDirect, testProviderDirect } from '../../api/services'
 import { probeModelVision } from '../../local/providers'
+import { filterVisionModels } from '../../local/modelFilter'
 import { cloudProviderPresets, detectProviderByKey, getCloudPreset } from '../../constants'
 import { useAndroidStore } from '../../store/androidStore'
 import { readClipboardText } from '../../utils/android'
@@ -101,10 +102,14 @@ export default function AndroidProviderFormPage({ isCreate = false }: { isCreate
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isCreate, existing?.id])
 
-  const candidateModels = useMemo(
-    () => dedupe([...(existing?.models || []), ...upstreamModels, ...(preset?.models || [])]),
-    [existing?.models, upstreamModels, preset],
-  )
+  const candidateModels = useMemo(() => {
+    const providerKey = existing?.presetId || presetId
+    return dedupe([
+      ...(existing?.models || []),
+      ...filterVisionModels(providerKey, upstreamModels),
+      ...filterVisionModels(providerKey, preset?.models || []),
+    ])
+  }, [existing?.models, existing?.presetId, presetId, upstreamModels, preset])
 
   const selectedModel = existing?.models[0] || ''
 

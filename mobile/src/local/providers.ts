@@ -3,16 +3,59 @@ import { cloudProviderPresets } from '../constants'
 import { httpRequest } from './native'
 import { chatCompletion, normalizeBaseUrl } from './llm'
 import type { LocalProvider } from './prompts'
+import { filterVisionModels, resolveProviderPresetKey } from './modelFilter'
 
-function parseModels(body: string): string[] {
+function parseModalities(raw: any): string[] | null {
+  if (Array.isArray(raw)) {
+    const list = raw.map((x: any) => String(x).toLowerCase()).filter(Boolean)
+    return list.length ? list : null
+  }
+  if (typeof raw === 'string') {
+    const list = raw
+      .toLowerCase()
+      .split(/[^a-z]+/)
+      .filter(Boolean)
+    return list.length ? list : null
+  }
+  return null
+}
+
+/** 解析模型列表并过滤掉不支持视觉的模型（优先使用接口返回的 input_modalities 元数据） */
+function parseModels(body: string, providerName?: string): { ids: string[]; rawCount: number } {
   try {
     const json = JSON.parse(body || '{}')
     const list = Array.isArray(json?.data) ? json.data : Array.isArray(json?.models) ? json.models : []
-    return list
-      .map((m: any) => (typeof m === 'string' ? m : m?.id || m?.name))
-      .filter((v: any): v is string => typeof v === 'string' && v.length > 0)
+    const entries = list
+      .map((m: any) => {
+        const id = typeof m === 'string' ? m : m?.id || m?.name
+        if (typeof id !== 'string' || !id) return null
+        const mods =
+          parseModalities(m?.architecture?.input_modalities) ||
+          parseModalities(m?.architecture?.modality) ||
+          parseModalities(m?.input_modalities) ||
+          parseModalities(m?.modalities)
+        return { id, mods }
+      })
+      .filter(Boolean) as { id: string; mods: string[] | null }[]
+
+    const ids: string[] = []
+    const withoutMods: string[] = []
+    const seen = new Set<string>()
+    for (const entry of entries) {
+      if (seen.has(entry.id)) continue
+      seen.add(entry.id)
+      if (entry.mods) {
+        if (entry.mods.includes('image')) ids.push(entry.id)
+      } else {
+        withoutMods.push(entry.id)
+      }
+    }
+    if (withoutMods.length) {
+      ids.push(...filterVisionModels(providerName, withoutMods))
+    }
+    return { ids, rawCount: entries.length }
   } catch {
-    return []
+    return { ids: [], rawCount: 0 }
   }
 }
 
@@ -35,7 +78,10 @@ export async function localProviderModels(data: {
   const apiKey = (data.api_key || '').trim()
   if (!baseUrl || !apiKey) throw new ApiError('请填写 API 地址和 API Key', 400)
 
+  const presetKey = resolveProviderPresetKey(data.name)
+  const preset = cloudProviderPresets.find(p => p.id === presetKey)
   let models: string[] = []
+  let rawCount = 0
   let lastError = ''
   try {
     const res = await httpRequest({
@@ -45,7 +91,9 @@ export async function localProviderModels(data: {
       timeoutMs: 20000,
     })
     if (res.status >= 200 && res.status < 300) {
-      models = parseModels(res.body)
+      const parsed = parseModels(res.body, presetKey || data.name)
+      models = parsed.ids
+      rawCount = parsed.rawCount
     } else {
       lastError = errorText(res.body || res.error || '', res.status)
       // Key 明确错误时直接反馈，不要用预设掩盖
@@ -57,11 +105,8 @@ export async function localProviderModels(data: {
   }
 
   if (models.length > 0) return { models: models.map(id => ({ id })) }
+  if (rawCount > 0) lastError = '未找到支持视觉的模型，请更换服务商或模型'
 
-  const name = (data.name || '').toLowerCase()
-  const preset = cloudProviderPresets.find(
-    p => p.id === name || p.name.toLowerCase() === name || p.name.toLowerCase().includes(name),
-  )
   if (preset && preset.models.length > 0) {
     return { models: preset.models.map(id => ({ id })), fallback: true }
   }

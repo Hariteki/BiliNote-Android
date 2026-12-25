@@ -179,7 +179,11 @@ export interface BuildMessagesOptions extends PromptOptions {
 }
 
 export function buildMessages(opts: BuildMessagesOptions): ContentMessage[] {
-  const text = generateBasePrompt(buildSegmentText(opts.segments || []), opts)
+  const segText = buildSegmentText(opts.segments || [])
+  const text = generateBasePrompt(
+    segText || '（本视频没有可用的语音转录内容，请完全根据提供的视频画面截图理解视频内容并生成笔记）',
+    opts,
+  )
   const images = opts.images || []
   if (images.length > 0) {
     const content: any[] = [{ type: 'text', text }]
