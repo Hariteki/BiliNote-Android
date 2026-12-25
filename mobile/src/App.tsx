@@ -1,5 +1,5 @@
-import { useEffect } from 'react'
-import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { useEffect, useRef } from 'react'
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import NavigationBar from './components/NavigationBar'
 import RunningNotice from './components/RunningNotice'
 import Icon from './components/Icon'
@@ -31,6 +31,70 @@ import { isAndroidMode } from './utils/android'
 
 const mainRoutes = ['/', '/history', '/favorites', '/note', '/settings']
 
+/**
+ * 页面层级：返回键回到「上一级」而不是浏览器历史里的「上一个页面」。
+ * 子页面 → 父级路由；底部导航的顶层页面（历史/收藏夹/设置）→ 首页；首页/引导页 → 退出 App（返回 null）。
+ */
+function parentRoute(pathname: string): string | null {
+  const p = pathname.replace(/\/+$/, '') || '/'
+  if (p === '/') return null
+  if (p === '/note') return '/history'
+  if (p === '/settings/models') return '/settings'
+  if (p.startsWith('/settings/models/')) return '/settings/models'
+  if (p === '/settings/download') return '/settings'
+  if (p.startsWith('/settings/download/')) return '/settings/download'
+  if (p === '/settings/generation' || p === '/settings/transcriber' || p === '/settings/monitor') {
+    return '/settings'
+  }
+  if (p === '/history' || p === '/favorites' || p === '/settings') return '/'
+  if (p === '/onboarding') return null
+  return '/'
+}
+
+/**
+ * 手机返回键（原生 onBackPressed 会调用 window.__bilinoteBack()）：
+ *  - 返回 'handled' 表示已处理（页面已变化 / 弹层已关闭）
+ *  - 返回 'exit' 表示已是顶层页面，由原生侧退出 App
+ * 优先级：页面注册的浮层（如历史页多选模式）→ 打开的对话框/底部弹层/图片预览 → 上一级路由 → 退出
+ */
+function useAndroidBackHandler() {
+  const navigate = useNavigate()
+  const location = useLocation()
+  const locRef = useRef(location.pathname)
+  locRef.current = location.pathname
+
+  useEffect(() => {
+    const handler = (): string => {
+      // 1) 打开的对话框 / 底部弹层 / 图片预览：返回 = 关闭弹层（各组件都在 Esc 上挂了关闭逻辑）
+      if (document.querySelector('.dialog-scrim, .sheet-scrim, .image-viewer')) {
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+        return 'handled'
+      }
+      // 2) 页面自己注册的返回拦截（例如历史页多选模式：返回 = 取消多选）
+      const overlayBack = (window as any).__bilinoteOverlayBack
+      if (typeof overlayBack === 'function') {
+        try {
+          if (overlayBack() === true) return 'handled'
+        } catch {
+          /* ignore */
+        }
+      }
+      // 3) 子页面 → 上一级父页面
+      const parent = parentRoute(locRef.current)
+      if (parent) {
+        navigate(parent)
+        return 'handled'
+      }
+      // 4) 顶层页面 → 退出 App
+      return 'exit'
+    }
+    ;(window as any).__bilinoteBack = handler
+    return () => {
+      if ((window as any).__bilinoteBack === handler) delete (window as any).__bilinoteBack
+    }
+  }, [navigate])
+}
+
 function useApplyTheme() {
   const mode = useThemeStore(state => state.mode)
 
@@ -61,6 +125,7 @@ function AppShell() {
   useHistorySync(5000)
   useQueueRunner()
   useApplyTheme()
+  useAndroidBackHandler()
   const location = useLocation()
   const standalone = isStandaloneApp()
   const setupOk = useAndroidStore(

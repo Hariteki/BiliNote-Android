@@ -401,11 +401,25 @@ public class MainActivity extends Activity {
             webView.setVisibility(View.VISIBLE);
             return;
         }
-        if (webView != null && webView.canGoBack()) {
-            webView.goBack();
-        } else {
+        if (webView == null) {
             super.onBackPressed();
+            return;
         }
+        // 返回键按「层级」处理，不做浏览器历史后退：
+        // 页面脚本返回 handled（关闭弹层 / 退出多选 / 回到上一级）或 exit（顶层页面 → 退出 App）
+        webView.evaluateJavascript(
+                "(function(){try{return window.__bilinoteBack?window.__bilinoteBack():'legacy'}catch(e){return 'legacy'}})()",
+                value -> {
+                    String v = value == null ? "" : value.replace("\"", "");
+                    if ("handled".equals(v)) return;
+                    if ("exit".equals(v)) {
+                        finish();
+                        return;
+                    }
+                    // 旧页面兜底：按浏览器历史后退
+                    if (webView != null && webView.canGoBack()) webView.goBack();
+                    else finish();
+                });
     }
 
     @Override

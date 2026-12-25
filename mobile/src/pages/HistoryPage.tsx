@@ -270,6 +270,19 @@ export default function HistoryPage() {
     setSelectedIds(new Set())
   }
 
+  // 返回键：多选模式下返回 = 退出多选（由 App 的全局返回处理器调用）
+  useEffect(() => {
+    if (!selectionMode) return
+    ;(window as any).__bilinoteOverlayBack = () => {
+      cancelSelection()
+      return true
+    }
+    return () => {
+      delete (window as any).__bilinoteOverlayBack
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectionMode])
+
   const selectableTasks = activeTab === 'queue' ? waitingTasks : filteredHistory
 
   const selectAllVisible = () => {
