@@ -1,8 +1,12 @@
-# BiliNote Android
+<p align="center">
+  <img src="mobile/public/icon.svg" width="112" height="112" alt="BiliNote" />
+</p>
+
+<h1 align="center">BiliNote Android</h1>
 
 在手机上本地独立运行的哔哩哔哩视频笔记 App：内嵌离线 React 前端 + 原生 Java 引擎，不依赖远程后端或自建服务器。首版仅支持哔哩哔哩。
 
-当前版本：**v1.0.0**
+当前版本：**v1.0.1**
 
 ## 功能概览
 
@@ -60,7 +64,10 @@ adb install -r android/build/BiliNote-standalone.apk
 
 ## 发布
 
+- `v1.0.1`：修复应用图标 —— 使用 Web 端粉色 BiliNote 图标（自适应图标 + 各密度 PNG，versionCode 2）。
 - `v1.0.0`：首个可安装版本（见 GitHub Releases 附件 `BiliNote-Android-v1.0.0.apk`）。
+
+应用图标由 `mobile/public/icon.svg` 转换生成：`android/res/mipmap-anydpi-v26/` 自适应图标 + `android/res/drawable/ic_launcher_foreground.xml` 矢量前景 + 各密度 `mipmap-*` PNG。
 
 ## 开发记录
 
