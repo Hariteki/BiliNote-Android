@@ -18,7 +18,7 @@ function maskKey(key: string): string {
   return `${k.slice(0, 4)}${'*'.repeat(Math.min(k.length - 8, 12))}${k.slice(-4)}`
 }
 
-/** 云服务列表（API Key 仅存本机） */
+/** 云服务列表页，API Key 只存在这台手机上 */
 export default function AndroidModelsPage() {
   const navigate = useNavigate()
   const { show } = useSnackbar()

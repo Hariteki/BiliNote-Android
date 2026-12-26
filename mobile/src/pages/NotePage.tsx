@@ -168,7 +168,7 @@ export default function NotePage() {
   }
 
   if (taskStatus !== 'SUCCESS' && taskStatus !== 'FAILED') {
-    // 与后端 TaskStatus 一一对应：PENDING → PARSING → DOWNLOADING → TRANSCRIBING → SUMMARIZING → SAVING
+    // 进度条按后端的任务状态一步步走，顺序和后端保持一致
     const currentIndex = phaseIndexForStatus(taskStatus)
     const phase = phaseForStatus(taskStatus)
     const startedAt = currentTask?.createdAt ? new Date(currentTask.createdAt).getTime() : now

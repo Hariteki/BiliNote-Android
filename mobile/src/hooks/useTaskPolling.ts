@@ -6,7 +6,7 @@ import { useSnackbar } from '../components/Snackbar'
 
 const MAX_NETWORK_RETRIES = 3
 
-/** 每 3 秒轮询进行中的任务，与桌面端行为一致 */
+/** 每 3 秒查一次还没出结果的任务，直到成功或失败 */
 export function useTaskPolling(interval = 3000) {
   const tasks = useTaskStore(state => state.tasks)
   const updateTaskContent = useTaskStore(state => state.updateTaskContent)
@@ -66,7 +66,7 @@ export function useTaskPolling(interval = 3000) {
               const failures = (networkFailuresRef.current[task.id] || 0) + 1
               networkFailuresRef.current[task.id] = failures
               if (failures < MAX_NETWORK_RETRIES) {
-                // 网络抖动 / 切后台超时：保留任务状态，继续轮询
+                // 网络抖了一下或切后台超时了：先不改任务状态，下一轮接着查
                 updateTaskContent(task.id, {
                   statusMessage: `网络波动，正在重试 (${failures}/${MAX_NETWORK_RETRIES})…`,
                 })

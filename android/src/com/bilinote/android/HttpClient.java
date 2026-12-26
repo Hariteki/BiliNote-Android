@@ -17,7 +17,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.zip.GZIPInputStream;
 
-/** 极简 HTTP 工具（HttpURLConnection）：支持 JSON 请求与流式文件下载，不依赖第三方库 */
+/** 自己写的轻量 HTTP 工具：发请求、收文本、把文件边下边存，只用系统自带的类，不引第三方库 */
 public class HttpClient {
 
     public static class Response {
@@ -104,7 +104,7 @@ public class HttpClient {
         return bos.toByteArray();
     }
 
-    /** 流式下载到文件（自动跟随重定向），返回文件字节数 */
+    /** 边下边写进文件，重定向自己追（最多跳 6 次），返回一共下了多少字节 */
     public static long downloadToFile(String url, Map<String, String> headers, File target, int timeoutMs) throws IOException {
         String current = url;
         for (int hop = 0; hop < 6; hop++) {
@@ -154,7 +154,7 @@ public class HttpClient {
                 }
                 if (target.exists()) target.delete();
                 if (!tmp.renameTo(target)) {
-                    // rename 失败时兜底复制
+                    // 直接改名失败（比如跨存储区）就老实复制一份过去
                     try (InputStream in = new java.io.FileInputStream(tmp); FileOutputStream out = new FileOutputStream(target)) {
                         byte[] buf = new byte[32768];
                         int n;

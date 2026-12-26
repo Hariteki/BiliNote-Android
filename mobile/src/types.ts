@@ -54,7 +54,7 @@ export interface TaskFormData {
   grid_size?: number[]
   screenshot?: boolean
   link?: boolean
-  /** 队列等待期间的展示信息（来自收藏夹，解析后会被真实标题覆盖） */
+  /** 排队时先拿来显示的标题、封面和时长，来自收藏夹，解析完会被真实信息替换 */
   _favTitle?: string
   _favCover?: string
   _favDuration?: number
@@ -70,7 +70,7 @@ export interface Task {
   formData: TaskFormData
   platform?: string
   statusMessage?: string
-  /** 服务端历史记录的最后更新时间（epoch 秒），用于跨设备增量同步 */
+  /** 服务端那条记录最后更新的时间（单位秒），用来判断别的设备有没有更新过 */
   remoteUpdatedAt?: number
 }
 

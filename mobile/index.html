@@ -16,7 +16,7 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <title>BiliNote · 移动版</title>
     <script>
-      // 在首屏渲染前应用已保存的主题，避免深色模式用户看到浅色闪烁
+      // 页面显示前先把上次选的主题用上，免得深色模式用户先闪一下白屏
       ;(function () {
         try {
           var saved = JSON.parse(localStorage.getItem('bilinote-mobile-theme') || '{}')

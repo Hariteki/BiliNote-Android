@@ -6,10 +6,7 @@ import { createPendingTask, localTaskStatus, clearTaskLocal } from './pipeline'
 import { localProviderModels, localTestProvider } from './providers'
 import { stripSecrets } from '../store/androidStore'
 
-/**
- * 独立模式的本地接口路由：
- * 保持原项目 /api/* 的路径语义，但全部在手机本地完成（不访问任何自建服务器）。
- */
+/** 独立模式的本地接口：路径跟原来一样，但都在手机本地处理，不连任何自建服务器 */
 export async function localRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const [pathname, queryString] = path.split('?')
   const method = (options.method || 'GET').toUpperCase()
@@ -30,7 +27,7 @@ export async function localRequest<T>(path: string, options: RequestOptions = {}
     }
     if (pathname === '/generate_note') {
       if (!body) throw new ApiError('缺少任务参数', 400)
-      // 独立模式统一走识别队列：这里只登记任务并返回 task_id，由队列调度器串行执行
+      // 这里只登记任务、返回 task_id，真正的活由识别队列一个个排队来干
       const stripped = stripSecrets(body)
       const taskId = createPendingTask(stripped)
       return { task_id: taskId, stripped } as T

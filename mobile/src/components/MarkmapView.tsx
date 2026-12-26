@@ -208,7 +208,7 @@ export default function MarkmapView({ value, title }: MarkmapViewProps) {
       try {
         mm.destroy()
       } catch {
-        /* noop */
+        /* 销毁出错也不用管 */
       }
       mmRef.current = undefined
     }

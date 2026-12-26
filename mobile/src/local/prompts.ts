@@ -1,4 +1,4 @@
-/** 笔记提示词与请求分片：从原 BiliNote 后端 prompt / request_chunker 移植到本地引擎 */
+/** 发给模型的提示词，以及内容太长时怎么切成几次请求 */
 
 export interface LocalSegment {
   start: number
@@ -215,9 +215,7 @@ export interface ChunkPayload {
   images: string[]
 }
 
-/**
- * 将转写分段与网格图按请求体大小预算分片（逻辑对齐原后端 RequestChunker）。
- */
+/** 按一次请求能带多少内容，把转写分段和截图分摊到几次请求里 */
 export function chunkContent(
   segments: LocalSegment[],
   images: string[],
@@ -245,7 +243,7 @@ export function chunkContent(
         continue
       }
       if (batch.length === 0) {
-        // 单段过长：二分切分文本
+        // 单段太长塞不进一次请求，就从中间切开，切成两次能塞下为止
         const seg = segs[idx]
         const text = seg.text || ''
         if (!text) {

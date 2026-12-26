@@ -133,7 +133,7 @@ export default function ChatView({ task }: { task: Task }) {
           sources: res.sources,
         })
       } catch (err: any) {
-        // 失败时回滚刚追加的用户消息并恢复输入，避免留下无回复的气泡
+        // 发送失败：删掉刚加上的那条提问，把输入内容还回去，免得留下一条没人回的消息
         removeLastMessage(taskId)
         setInput(question)
         show(errorMessage(err, '问答请求失败'))

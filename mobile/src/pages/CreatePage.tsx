@@ -37,7 +37,7 @@ export default function CreatePage() {
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
-  // 系统分享（从哔哩哔哩 App 分享到 BiliNote）自动填入
+  // 从 B 站 App 分享进来时，自动把视频链接填好
   useEffect(() => {
     if (!standalone) return
     try {
@@ -49,7 +49,7 @@ export default function CreatePage() {
         show('已从分享内容填入视频链接')
       }
     } catch {
-      /* ignore */
+      /* 地址栏解析失败就跳过 */
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -128,7 +128,7 @@ export default function CreatePage() {
 
     setSubmitting(true)
     try {
-      // 先用本地配置校验 Key/转写是否齐全（不保存任何密钥到任务队列）
+      // 先检查本地配的 Key 和转写是否可用，再把密钥去掉，别存进任务队列
       const resolved = applyAndroidPayload(payload)
       const stripped = stripSecrets(resolved)
       const data = await generateNote(stripped)

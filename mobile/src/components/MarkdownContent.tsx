@@ -17,9 +17,9 @@ const rehypePlugins = [rehypeKatex, rehypeSlug]
 const DATA_IMAGE_RE = /data:image\/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]+/g
 
 /**
- * 笔记里的原片截图以 base64 data URI 内嵌，单篇可达数 MB～十几 MB。
- * 直接交给 Markdown 解析器会阻塞主线程数秒（历史笔记点开卡住）。
- * 这里先把 data URI 替换为短路径占位符，渲染 img 时再还原真实地址，
+ * 笔记里的原片截图是 base64 data URI，直接写在 Markdown 里，一篇能有几 MB 到十几 MB。
+ * 直接交给 Markdown 解析器会卡住主线程好几秒，点开旧笔记就动不了。
+ * 所以先把 data URI 换成短的占位路径，渲染 img 时再换回真实地址，
  * 让解析器只处理很小的文本。
  */
 function extractDataImages(markdown: string): {

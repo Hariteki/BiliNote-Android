@@ -1,10 +1,8 @@
 /**
- * 独立安卓 App 的本地原生桥接。
- *
- * 约定：
- * - Java 侧提供 window.BiliNoteAndroid.invokeAsync(reqId, action, argsJson)
- * - 完成后通过 window.__bilinoteNativeCallback(reqId, resultJson) 回调
- * - resultJson: { ok: true, data: any } | { ok: false, error: string }
+ * 网页和安卓原生之间的传话筒。
+ * 安卓那边提供 window.BiliNoteAndroid.invokeAsync(reqId, action, argsJson) 接活，
+ * 干完再调 window.__bilinoteNativeCallback(reqId, resultJson) 把结果送回来。
+ * resultJson 长这样：{ ok: true, data } 或 { ok: false, error }。
  */
 
 interface PendingEntry {
@@ -40,19 +38,19 @@ export function getNativeBridge(): any {
   return (window as any).BiliNoteAndroid || null
 }
 
-/** 是否运行在「完全本地独立运行」的安卓 App 内 */
+/** 当前是不是跑在独立版的安卓 App 里 */
 export function isStandaloneApp(): boolean {
   const bridge = getNativeBridge()
   if (!bridge) return false
   try {
     if (typeof bridge.isStandalone === 'function') return !!bridge.isStandalone()
   } catch {
-    /* ignore */
+    /* 查询出错就当它不是独立版 */
   }
   return false
 }
 
-/** 调用原生异步能力（网络、B站解析下载、抽帧、云转写等） */
+/** 调安卓原生帮忙干活（联网、解析下载 B 站视频、抽帧、语音转写等），返回 Promise */
 export function invoke<T = any>(action: string, args: Record<string, any> = {}): Promise<T> {
   installCallback()
   const bridge = getNativeBridge()
@@ -71,7 +69,7 @@ export function invoke<T = any>(action: string, args: Record<string, any> = {}):
   })
 }
 
-/** 同步调用原生 HTTP JSON（用于较小的请求，例如 provider 探测/连通性测试） */
+/** 原生 HTTP 请求的返回：状态码、响应体字符串、出错信息 */
 export interface NativeHttpResult {
   status: number
   body: string

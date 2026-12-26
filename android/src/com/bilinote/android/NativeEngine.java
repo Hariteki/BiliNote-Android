@@ -10,7 +10,7 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** 原生能力调度：由 MainActivity 的后台线程调用，返回 JSON 文本 */
+/** 前端要用的原生功能都从这里分发：在后台线程里跑，结果统一包成 JSON 字符串返回 */
 public class NativeEngine {
 
     public static String handle(Context ctx, String action, JSONObject args) throws Exception {
@@ -95,7 +95,7 @@ public class NativeEngine {
         try {
             audio = BiliApi.downloadAudio(ctx, bvid, cid, cacheDir);
         } catch (Exception audioErr) {
-            // DASH 音频失败时回退：下载 progressive MP4 再在本地提取音轨
+            // 单独的音频流拿不到时换个办法：把带画面的 MP4 下下来，再在手机上把音轨抠出来
             File video = BiliApi.downloadVideo(ctx, bvid, cid, cacheDir, 32);
             File out = new File(cacheDir, "bili_" + bvid + "_" + cid + "_audio_from_video.m4a");
             audio = MediaProc.extractAudioFromVideo(video.getAbsolutePath(), out);

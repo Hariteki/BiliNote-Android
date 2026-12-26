@@ -1,5 +1,5 @@
 #!/bin/bash
-# 构建 BiliNote 独立安卓版 APK（离线内嵌前端 + 原生引擎，不依赖 Gradle）
+# 打 BiliNote 安卓独立版的 APK：前端页面和原生代码全打进包里，离线可用，不靠 Gradle
 set -euo pipefail
 
 PROJ="$(cd "$(dirname "$0")" && pwd)"
@@ -19,7 +19,7 @@ PLATFORM="${ANDROID_PLATFORM:-$SDK/platforms/android-35/android.jar}"
 OUT="$PROJ/build"
 mkdir -p "$OUT"
 
-# 0) 把前端 dist 打进 assets/m
+# 0) 把前端编译好的页面复制到 assets/m（没编译过或加了 --build-web 就先编译一次）
 if [ "${1:-}" = "--build-web" ] || [ ! -f "$WEB_DIST/index.html" ]; then
   (cd "$MOBILE_DIR" && npm run build)
 fi
@@ -28,7 +28,7 @@ mkdir -p "$PROJ/assets/m"
 cp -R "$WEB_DIST"/. "$PROJ/assets/m/"
 find "$PROJ/assets" -name '._*' -delete 2>/dev/null || true
 
-# 1) 资源 + assets
+# 1) 编译资源文件，连带 assets 一起打成基础 APK
 "$BT/aapt2" compile --dir "$PROJ/res" -o "$OUT/res.zip"
 "$BT/aapt2" link "$OUT/res.zip" -I "$PLATFORM" \
   -A "$PROJ/assets" \
@@ -37,7 +37,7 @@ find "$PROJ/assets" -name '._*' -delete 2>/dev/null || true
   -o "$OUT/base.apk" \
   --min-sdk-version 30 --target-sdk-version 35
 
-# 2) 编译 Java
+# 2) 编译 Java 源码
 rm -rf "$OUT/classes" "$OUT/dex"
 mkdir -p "$OUT/classes"
 find "$PROJ/src" -name '*.java' > "$OUT/sources.txt"
@@ -46,15 +46,15 @@ find "$PROJ/src" -name '*.java' > "$OUT/sources.txt"
   "$OUT/gen/com/bilinote/android/R.java" \
   @"$OUT/sources.txt"
 
-# 3) d8
+# 3) 用 d8 把编译出来的 class 转成安卓能跑的 dex
 mkdir -p "$OUT/dex"
 find "$OUT/classes" -name '*.class' -print0 | xargs -0 "$BT/d8" --min-api 30 --output "$OUT/dex"
 
-# 4) 打包 dex
+# 4) 把 dex 塞进刚才的基础 APK
 cp "$OUT/base.apk" "$OUT/app-unsigned.apk"
 (cd "$OUT/dex" && zip -q "$OUT/app-unsigned.apk" classes.dex)
 
-# 5) 签名（调试签名，首次构建自动生成）
+# 5) 签名：用调试密钥签，第一次构建时会自动生成
 KS="$PROJ/debug.keystore"
 if [ ! -f "$KS" ]; then
   "$JAVA_HOME/bin/keytool" -genkeypair -v -keystore "$KS" -alias debug \

@@ -23,10 +23,10 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * 哔哩哔哩开放接口直连（全部在手机本地完成）：
- * - 视频信息 / 字幕（WBI 签名）
- * - 音频流（DASH m4a）与 progressive MP4 下载
- * - 登录态 Cookie 管理（来自 App 内 WebView 登录）
+ * 在手机上直接调 B 站接口，不经过自己的服务器：
+ * - 查视频信息、抓字幕（接口要 WBI 签名，下面自己算）
+ * - 下载纯音频流（DASH m4a）或带画面的 MP4
+ * - 存登录 Cookie，就是登录弹窗里拿到的那份
  */
 public class BiliApi {
 
@@ -81,14 +81,14 @@ public class BiliApi {
         prefs(ctx).edit().putString(KEY_COOKIE, joinCookie(map)).apply();
     }
 
-    /** 保存 WebView 登录后的 Cookie（与已有 Cookie 合并） */
+    /** 把 WebView 里拿到的登录 Cookie 跟已经存的合并后保存 */
     public static void saveLoginCookie(Context ctx, String webViewCookie) {
         Map<String, String> map = parseCookie(getCookie(ctx));
         map.putAll(parseCookie(webViewCookie));
         saveCookieMap(ctx, map);
     }
 
-    /** 把 HTTP 响应里的 Set-Cookie 合并进已保存的登录 Cookie（原生登录桥使用） */
+    /** 把接口响应里的 Set-Cookie 合并进已保存的登录 Cookie（登录弹窗的原生桥用） */
     public static void mergeSetCookies(Context ctx, List<String> setCookies) {
         if (setCookies == null || setCookies.isEmpty()) return;
         Map<String, String> map = parseCookie(getCookie(ctx));
@@ -171,7 +171,7 @@ public class BiliApi {
         }
     }
 
-    /** 把 http 图片地址统一升为 https，避免 App 内 https 页面加载 http 图片被拦 */
+    /** 把 http 开头的图片地址换成 https，不然 https 页面里加载会被拦 */
     private static String httpsUrl(String url) {
         if (url == null) return "";
         if (url.startsWith("http://")) return "https://" + url.substring(7);
@@ -246,7 +246,7 @@ public class BiliApi {
         return resolved;
     }
 
-    /** 获取视频信息 + 字幕（若有） */
+    /** 查视频信息和字幕，有字幕就一起带上；链接、BV 号、av 号、分享文本都能认 */
     public static JSONObject fetchInfo(Context ctx, String input) throws Exception {
         ensureGuestCookie(ctx);
         String resolved = resolveShortUrl(ctx, input);
@@ -258,7 +258,7 @@ public class BiliApi {
             Matcher avm = AV_PATTERN.matcher(resolved);
             if (avm.find()) aid = Long.parseLong(avm.group(1));
             if (aid == 0) {
-                // 也可能是分享文本：再从原始输入里找一次
+                // 解析后的链接里没找到，可能用户贴的是分享文本，回原始输入里再找一次 BV 号
                 Matcher bv2 = BV_PATTERN.matcher(input == null ? "" : input);
                 if (bv2.find()) bvid = bv2.group();
             }
@@ -347,7 +347,7 @@ public class BiliApi {
             JSONArray subs = subtitle == null ? null : subtitle.optJSONArray("subtitles");
             if (subs == null || subs.length() == 0) return null;
             JSONObject chosen = null;
-            // 优先级：人工中文 > AI 中文 > 任意中文 > 第一条
+            // 挑字幕的顺序：先人工中文，再 AI 中文，再随便哪种中文，最后实在没有就拿第一条
             for (int i = 0; i < subs.length(); i++) {
                 JSONObject s = subs.optJSONObject(i);
                 if (s == null) continue;
@@ -431,7 +431,7 @@ public class BiliApi {
         return data;
     }
 
-    /** 下载 DASH 音频流（m4a，体积小，用于语音转写） */
+    /** 只下载音频流存成 m4a，文件小，专门给语音转写用；有多条就优先挑 mp4a 编码、码率最高的 */
     public static File downloadAudio(Context ctx, String bvid, long cid, File cacheDir) throws Exception {
         JSONObject data = fetchPlayurl(ctx, bvid, cid, 16, 64);
         JSONObject dash = data.optJSONObject("dash");
@@ -478,12 +478,12 @@ public class BiliApi {
         throw new IOException(lastError);
     }
 
-    /** 下载 progressive MP4（含画面与音轨，用于抽帧和提取音频） */
+    /** 下载画面和声音都在一起的 MP4，用来抽帧或者抠出音轨；分段的话依次下完再拼成一个文件 */
     public static File downloadVideo(Context ctx, String bvid, long cid, File cacheDir, int qn) throws Exception {
         JSONObject data = fetchPlayurl(ctx, bvid, cid, 1, qn);
         JSONArray durl = data.optJSONArray("durl");
         if (durl == null || durl.length() == 0) {
-            // 极少数情况回退 DASH 只会拿到视频流，这里明确报错
+            // 接口没给 durl（只有画面和声音分开的 DASH 流）就凑不出完整 MP4，直接报错说明白
             throw new IllegalStateException("未获取到可用的 MP4 视频流");
         }
         File target = new File(cacheDir, "bili_" + bvid + "_" + cid + "_video.mp4");
@@ -515,9 +515,9 @@ public class BiliApi {
         return target;
     }
 
-    /* ---------------- 收藏夹（需登录 Cookie） ---------------- */
+    /* ---------- 收藏夹：得先登录，没登录拿不到 ---------- */
 
-    /** 获取当前登录用户创建的全部收藏夹（含默认收藏夹） */
+    /** 取当前登录用户自己建的收藏夹（默认收藏夹也在里面） */
     public static JSONObject getFavFolders(Context ctx) {
         JSONObject out = new JSONObject();
         try {
@@ -565,7 +565,7 @@ public class BiliApi {
                     item.put("cover", httpsUrl(f.optString("cover", "")));
                     item.put("intro", f.optString("intro", ""));
                     int attr = f.optInt("attr", 0);
-                    // attr 第 2 位（值 2）为 0 表示默认收藏夹
+                    // attr 里值为 2 的那一位是 0，说明这是默认收藏夹
                     item.put("isDefault", (attr & 2) == 0);
                     folders.put(item);
                 }
@@ -585,7 +585,7 @@ public class BiliApi {
         }
     }
 
-    /** 分页获取某个收藏夹里的视频 */
+    /** 取某个收藏夹里的视频，一页 20 条 */
     public static JSONObject getFavVideos(Context ctx, long mediaId, int page) throws Exception {
         int pn = Math.max(1, page);
         String url = "https://api.bilibili.com/x/v3/fav/resource/list"
@@ -611,7 +611,7 @@ public class BiliApi {
                 if (m == null) continue;
                 String bvid = m.optString("bvid", m.optString("bv_id", ""));
                 if (bvid == null || bvid.isEmpty()) continue;
-                if (m.optInt("attr", 0) != 0) continue; // 失效视频跳过
+                if (m.optInt("attr", 0) != 0) continue; // 已经失效的视频跳过
                 JSONObject v = new JSONObject();
                 v.put("bvid", bvid);
                 v.put("title", m.optString("title", bvid));
@@ -629,7 +629,7 @@ public class BiliApi {
         return out;
     }
 
-    /* ---------------- 登录态 ---------------- */
+    /* ---------- 登录状态：查、刷新、退出 ---------- */
 
     public static JSONObject getCachedLoginState(Context ctx) {
         JSONObject out = new JSONObject();

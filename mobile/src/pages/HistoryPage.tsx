@@ -44,7 +44,7 @@ type HistoryTab = 'history' | 'queue'
 
 const TAB_STORAGE_KEY = 'bilinote-history-tab'
 
-/** 读取上次停留的历史/队列 tab（记忆功能） */
+/** 记住上次看的是「历史」还是「队列」 */
 function readSavedTab(): HistoryTab {
   try {
     return localStorage.getItem(TAB_STORAGE_KEY) === 'queue' ? 'queue' : 'history'
@@ -57,7 +57,7 @@ function saveTab(tab: HistoryTab) {
   try {
     localStorage.setItem(TAB_STORAGE_KEY, tab)
   } catch {
-    /* ignore */
+    /* 存不了就算了 */
   }
 }
 
@@ -146,7 +146,7 @@ export default function HistoryPage() {
   const [batchDeleteOpen, setBatchDeleteOpen] = useState(false)
   const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const suppressClick = useRef(false)
-  // 多选模式独立于已选数量：全部取消勾选后仍留在多选模式，直到点击返回
+  // 多选模式不看勾了几个：全取消也还在多选里，点返回才退出
   const [selectionMode, setSelectionMode] = useState(false)
   const [searchParams, setSearchParams] = useSearchParams()
   const [activeTab, setActiveTab] = useState<HistoryTab>(() => {
@@ -162,7 +162,7 @@ export default function HistoryPage() {
       saveTab(t)
     }
   }, [searchParams])
-  // 每秒刷新一次以更新运行中状态的进度展示
+  // 每秒刷一下，让进行中任务的进度动起来
   const [, setTick] = useState(0)
   useEffect(() => {
     const timer = setInterval(() => setTick(t => t + 1), 1000)
@@ -232,7 +232,7 @@ export default function HistoryPage() {
     navigate('/note')
   }
 
-  /* ---------------- 长按多选与批量操作 ---------------- */
+  /* ---------------- 长按多选和批量操作 ---------------- */
 
   const toggleSelectId = (taskId: string) => {
     setSelectedIds(prev => {
@@ -270,7 +270,7 @@ export default function HistoryPage() {
     setSelectedIds(new Set())
   }
 
-  // 返回键：多选模式下返回 = 退出多选（由 App 的全局返回处理器调用）
+  // 多选时按返回键就退出多选（由 App 统一处理返回）
   useEffect(() => {
     if (!selectionMode) return
     ;(window as any).__bilinoteOverlayBack = () => {
@@ -427,12 +427,12 @@ export default function HistoryPage() {
         link: false,
         video_understanding: true,
       }
-      // 用本地配置校验 Key/转写是否可用
+      // 先检查本地配的 Key 和转写能不能用
       const resolved = applyAndroidPayload(nextPayload)
       const stripped = stripSecrets(resolved)
       const storedForm: any = {
         ...stripped,
-        // 保留展示信息
+        // 把标题、封面这些展示用的字段带回去
         _favTitle: task.formData?._favTitle,
         _favCover: task.formData?._favCover,
         _favDuration: task.formData?._favDuration,
@@ -471,7 +471,7 @@ export default function HistoryPage() {
     }
   }
 
-  /** 悬浮胶囊：全部开始 / 全部暂停 / 全部继续 */
+  /** 队列页右下角的按钮：全部开始、全部暂停或全部继续 */
   const handleToggleAll = () => {
     if (runningTasks.length > 0) {
       if (pausedRunning) {

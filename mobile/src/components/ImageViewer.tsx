@@ -23,13 +23,9 @@ function clamp(v: number, min: number, max: number) {
 }
 
 /**
- * 全屏图片预览（带手势缩放）。
- * 页面本身已禁用缩放（viewport user-scalable=no + WebView 关闭缩放支持），
- * 预览的捏合放大因此由组件自己用 Pointer Events + CSS transform 实现：
- * - 双指捏合缩放（以两指中点为焦点）
- * - 放大后单指拖动平移
- * - 双击在 1x / 2.5x 间切换
- * - 桌面端支持滚轮缩放
+ * 全屏看图，放大缩小全靠自己算。
+ * 页面本身禁用了缩放，所以捏合放大用 Pointer Events 加 CSS transform 实现：
+ * 双指捏合缩放，两指中点是焦点；放大后单指拖动；双击在 1 倍和 2.5 倍之间切换；电脑上滚轮也能缩放。
  */
 export default function ImageViewer({ src, onClose }: ImageViewerProps) {
   const rootRef = useRef<HTMLDivElement>(null)
@@ -56,9 +52,9 @@ export default function ImageViewer({ src, onClose }: ImageViewerProps) {
   const suppressClickTimer = useRef<number | null>(null)
 
   /**
-   * 背景点按在 pointerup 里关闭预览后，浏览器还会紧接着派发一次合成 click。
-   * 此时预览层已卸载，这个 click 会穿透落到下面的笔记图片上，把预览又点开。
-   * 这里在 document 捕获阶段吞掉紧随其后的那一次 click。
+   * 点背景关掉预览后，浏览器还会补发一次 click。
+   * 这时预览层已经没了，这个 click 会落到下面的笔记图片上，又把预览点开。
+   * 所以在 document 捕获阶段把紧跟着的那一次 click 吞掉。
    */
   const suppressGhostClick = useCallback(() => {
     const cleanup = () => {
@@ -84,7 +80,7 @@ export default function ImageViewer({ src, onClose }: ImageViewerProps) {
     }
   }, [])
 
-  /** 限制平移范围，保证放大后的图片不会拖出视口 */
+  /** 限制拖动范围，放大后的图片不会被拖出屏幕 */
   const clampTransform = useCallback((t: Transform): Transform => {
     if (t.scale <= 1.001) return IDENTITY
     const img = imgRef.current
@@ -99,7 +95,7 @@ export default function ImageViewer({ src, onClose }: ImageViewerProps) {
     }
   }, [])
 
-  /** 以屏幕点 (fx, fy) 为焦点缩放：保持该点下的画面内容不动 */
+  /** 围着屏幕上的 (fx, fy) 这个点缩放，让它下面的画面内容不动 */
   const zoomAround = useCallback(
     (t0: Transform, s1: number, fx: number, fy: number): Transform => {
       const cx = window.innerWidth / 2
@@ -126,7 +122,7 @@ export default function ImageViewer({ src, onClose }: ImageViewerProps) {
     [zoomAround],
   )
 
-  /* 桌面端滚轮缩放 */
+  /* 电脑上滚轮缩放 */
   useEffect(() => {
     const el = rootRef.current
     if (!el) return
@@ -151,8 +147,8 @@ export default function ImageViewer({ src, onClose }: ImageViewerProps) {
       g.startX = e.clientX
       g.startY = e.clientY
       g.moved = false
-      // 不能用 e.target === IMG 判断：浏览器触摸补偿会把图片边缘 8px 外的点按也派给 IMG。
-      // 关闭/双击的判断统一在抬手时按「触点是否落在图片矩形内」计算。
+      // 不能靠 e.target === IMG 判断：浏览器触摸补偿会把图片边缘 8px 外的点按也算到 IMG 头上。
+      // 关不关闭、是不是双击，统一等手指抬起时看触点有没有落在图片范围内。
       g.downOnButton = !!target.closest('button')
       if (!gesturingRef.current) {
         gesturingRef.current = true
@@ -184,7 +180,7 @@ export default function ImageViewer({ src, onClose }: ImageViewerProps) {
         const ratio = s1 / g.startT.scale
         const cx = window.innerWidth / 2
         const cy = window.innerHeight / 2
-        // 起始时两指中点下的画面内容，随当前两指中点移动并随之缩放
+        // 刚开始捏合时两指中点下的内容，跟着现在两指的中点走，也跟着缩放
         setTransform(
           clampTransform({
             scale: s1,
@@ -215,7 +211,7 @@ export default function ImageViewer({ src, onClose }: ImageViewerProps) {
     const g = gesture.current
 
     if (pointers.current.size === 1) {
-      // 双指变单指：以剩下那根手指为起点继续拖动
+      // 捏合时松开一根手指：用剩下的那根手指接着拖
       const [rest] = [...pointers.current.values()]
       g.mode = 'pan'
       g.startT = tRef.current
@@ -239,7 +235,7 @@ export default function ImageViewer({ src, onClose }: ImageViewerProps) {
           e.clientY >= rect.top &&
           e.clientY <= rect.bottom
         if (insideImage) {
-          // 手动识别双击（触摸场景下不依赖 dblclick）
+          // 双击自己判断，触摸时 dblclick 不可靠
           const now = performance.now()
           const last = lastTap.current
           if (now - last.time < 320 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 32) {
@@ -249,7 +245,7 @@ export default function ImageViewer({ src, onClose }: ImageViewerProps) {
             lastTap.current = { time: now, x: e.clientX, y: e.clientY }
           }
         } else {
-          // 点击黑色背景关闭（并拦截随之而来的穿透 click）
+          // 点到黑色背景就关闭，顺手拦掉紧跟着的穿透 click
           suppressGhostClick()
           onClose()
         }

@@ -10,7 +10,7 @@ export interface AndroidProvider {
   name: string
   baseUrl: string
   apiKey: string
-  /** 仅保存通过「真实图片探测」确认支持视觉的模型 */
+  /** 只放真的发过图片测过、确认能看图的模型 */
   models: string[]
 }
 
@@ -31,7 +31,7 @@ interface AndroidState {
   providers: AndroidProvider[]
   defaultModel: AndroidDefaultModel | null
   generation: AndroidGenerationSettings
-  /** 云转写引擎：bcut / openai / groq */
+  /** 用哪家把语音转成文字：bcut、openai 或 groq */
   transcriberType: string
   groqApiKey: string
   onboardingCompleted: boolean
@@ -58,9 +58,8 @@ export const defaultGenerationSettings: AndroidGenerationSettings = {
 }
 
 /**
- * 独立安卓版本地配置（v2）：
- * - 云服务 API Key / 已验证的视觉模型 / 默认生成参数 / 云转写配置
- * - 全部仅保存在手机本地，不上传服务器
+ * 安卓 App 自己的设置：服务商 Key、测过能看图的模型、默认生成参数、语音转文字配置。
+ * 全都只存在手机本地，不上传服务器。
  */
 export const useAndroidStore = create<AndroidState>()(
   persist(
@@ -154,7 +153,7 @@ export interface VisionModelOption {
   presetId: string
 }
 
-/** 所有已通过视觉探测的模型（用于设置/队列编辑选择） */
+/** 列出所有测过能看图的模型，给设置页和编辑排队任务时挑选 */
 export function getVisionModelOptions(): VisionModelOption[] {
   return useAndroidStore
     .getState()
@@ -170,7 +169,7 @@ export function getVisionModelOptions(): VisionModelOption[] {
     )
 }
 
-/** 当前默认模型是否有效（配置完整且模型存在） */
+/** 取当前默认模型；没填全或模型已经不在列表里就返回 null */
 export function getDefaultModelOption(): VisionModelOption | null {
   const state = useAndroidStore.getState()
   const dm = state.defaultModel
@@ -193,7 +192,7 @@ export function isSetupComplete(): boolean {
   return !!state.onboardingCompleted && !!getDefaultModelOption()
 }
 
-/** 生成请求级供应商配置（含服务商类型，供本地引擎做 Anthropic 等特殊处理） */
+/** 把选中的服务商信息打包好，带上类型，方便本地引擎对 Anthropic 这类做特殊处理 */
 export function buildAndroidProviderOverride(providerId?: string): ProviderOverridePayload | undefined {
   const provider = findAndroidProvider(providerId)
   if (!provider || !provider.apiKey.trim() || !provider.baseUrl.trim()) return undefined
@@ -211,7 +210,7 @@ export interface ResolvedAndroidModel {
   provider: AndroidProvider
 }
 
-/** 在本地云服务里找到指定模型；找不到时回退到默认模型，再回退到第一个可用模型 */
+/** 找一个能用的模型：先按指定的精确找，再退到同一服务商的其他模型、默认模型，最后用第一个能用的 */
 export function resolveAndroidModel(
   providerId?: string,
   modelName?: string,
@@ -245,10 +244,8 @@ export function getFirstAndroidModel(): ResolvedAndroidModel | null {
 }
 
 /**
- * 给生成任务附加运行期需要的本地配置：
- * - provider_override：用户自带的云服务 Key
- * - transcriber_type / transcriber_api_key / transcriber_base_url
- * 该结果只在内存中传给本地引擎，不写入任务队列存储。
+ * 给生成任务带上本机的配置：用户自己的服务商 Key，以及语音转文字用哪家、用什么 Key。
+ * 这些只在内存里传给本地引擎，不会存进任务队列。
  */
 export function applyAndroidPayload(payload: GenerateNotePayload): GenerateNotePayload {
   if (!isAndroidMode) return payload

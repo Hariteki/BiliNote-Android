@@ -268,7 +268,7 @@
   padding: 4px 0;
 }
 
-/* 紧凑模式（AI 问答气泡内） */
+/* 紧凑模式：用在 AI 问答的气泡里，字号和间距都小一号 */
 .markdown-body.compact {
   font: var(--md-sys-typescale-body-medium);
   line-height: 21px;

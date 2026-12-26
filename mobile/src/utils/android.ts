@@ -1,8 +1,6 @@
 /**
- * 安卓 App（WebView 套壳）运行时检测与原生桥接工具。
- *
- * 安卓壳会在 User-Agent 追加 `BiliNoteAndroid/x.y`，同时注入 `window.BiliNoteAndroid`
- * JS 桥；网页端（桌面/移动浏览器）不会走到这里的逻辑。
+ * 判断是不是跑在安卓 App 里，以及调用安卓壳给的原生能力。
+ * 安卓壳会在 User-Agent 里加上 BiliNoteAndroid，并注入 window.BiliNoteAndroid；普通浏览器里这两样都没有。
  */
 
 const ANDROID_MODE_KEY = 'bilinote-android-mode'
@@ -26,12 +24,12 @@ function detectAndroidMode(): boolean {
     }
     if (localStorage.getItem(ANDROID_MODE_KEY) === '1') return true
   } catch {
-    /* localStorage 不可用时忽略 */
+    /* 本地存储用不了就算了 */
   }
   return false
 }
 
-/** 当前是否运行在安卓 App 内（或通过 ?android=1 强制启用安卓模式） */
+/** 现在是不是在安卓 App 里；网址带 ?android=1 也算，带 ?android=0 则不算 */
 export const isAndroidMode = detectAndroidMode()
 
 export interface BiliNoteNativeBridge {
@@ -66,10 +64,7 @@ export function blobToBase64(blob: Blob): Promise<string> {
   })
 }
 
-/**
- * 保存 Blob：App 内走原生桥写入系统「下载」目录，浏览器走 a[download]。
- * 返回 'native' | 'browser'，调用方据此提示用户。
- */
+/** 保存文件：在 App 里用原生能力存进系统「下载」目录，普通浏览器就走普通下载。返回值告诉调用方走的是哪条路 */
 export async function saveBlob(blob: Blob, filename: string): Promise<'native' | 'browser'> {
   const bridge = getNativeBridge()
   if (bridge?.saveBase64File) {
@@ -78,7 +73,7 @@ export async function saveBlob(blob: Blob, filename: string): Promise<'native' |
       bridge.saveBase64File(filename, blob.type || 'application/octet-stream', base64)
       return 'native'
     } catch {
-      /* 原生保存失败则退回浏览器下载 */
+      /* App 里没存成，就退回去用普通下载 */
     }
   }
   const url = URL.createObjectURL(blob)
@@ -98,7 +93,7 @@ export async function copyTextToClipboard(text: string): Promise<boolean> {
     try {
       if (bridge.copyText(text)) return true
     } catch {
-      /* 继续尝试浏览器 API */
+      /* App 里没复制成，再试试浏览器的方法 */
     }
   }
   try {
@@ -116,7 +111,7 @@ export async function readClipboardText(): Promise<string> {
       const text = bridge.getClipboardText()
       if (text) return text
     } catch {
-      /* 继续尝试浏览器 API */
+      /* App 里读不到，再试试浏览器的方法 */
     }
   }
   try {
@@ -124,7 +119,7 @@ export async function readClipboardText(): Promise<string> {
       return (await navigator.clipboard.readText()) || ''
     }
   } catch {
-    /* 忽略，调用方会尝试旧版兜底 */
+    /* 读不到就算了，下面返回空字符串 */
   }
   return ''
 }

@@ -24,11 +24,7 @@ function extractDetail(json: any): string {
   return ''
 }
 
-/**
- * 统一请求封装：
- * - 独立安卓 App（Standalone）内：全部走本地引擎 localRequest，不访问任何服务器
- * - 浏览器访问远程后端时：保持原有 HTTP 行为
- */
+/** 发请求的统一入口：独立 App 里交给本机处理，不连服务器；网页版就走普通的 HTTP 请求 */
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   if (isStandaloneApp()) {
     return localRequest<T>(path, options)

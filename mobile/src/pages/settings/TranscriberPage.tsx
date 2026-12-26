@@ -54,7 +54,7 @@ export default function TranscriberPage() {
       const data = await getTranscriberConfig()
       setConfig(data)
     } catch {
-      /* 静默 */
+      /* 拿不到就算了 */
     }
   }, [])
 
@@ -80,7 +80,7 @@ export default function TranscriberPage() {
         prevFailedRef.current = new Set(failedNow.keys())
       }
     } catch {
-      /* 静默失败，不阻塞主流程 */
+      /* 查不到也不提示，别影响正常用 */
     }
   }, [show])
 

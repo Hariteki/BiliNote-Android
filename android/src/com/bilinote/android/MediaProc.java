@@ -25,10 +25,10 @@ import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;
 
-/** 手机本地媒体处理：提取音轨、抽帧拼图（替代原后端的 ffmpeg/Pillow） */
+/** 在手机上直接处理视频：抠音轨、抽帧拼图、截图，不用服务器上的 ffmpeg */
 public class MediaProc {
 
-    /** 从视频中提取音轨（AAC → m4a），不重新编码 */
+    /** 把视频里的音轨原样拷出来存成 m4a，不重新编码，只是把数据搬个家 */
     public static File extractAudioFromVideo(String videoPath, File outFile) throws IOException {
         MediaExtractor extractor = new MediaExtractor();
         MediaMuxer muxer = null;
@@ -120,10 +120,10 @@ public class MediaProc {
     }
 
     /**
-     * 按间隔抽帧并按 cols x rows 拼成带时间戳的网格图（JPEG base64 data URL）。
-     * 为控制手机内存与模型请求体量，最多采样约 160 帧（长视频会自适应放大取帧间隔）。
-     * 取帧用精确帧（失败回退关键帧），并对画面做感知签名去重：
-     * 与任一已保留帧几乎相同（16x16 灰度平均绝对差 &lt; 6）的帧会被跳过，避免网格出现大量重复画面。
+     * 隔几秒抽一帧画面，按 cols×rows 拼成一张带时间标注的大图（JPEG 的 base64 图片，给模型看）。
+     * 为了省手机内存和请求大小，最多抽 160 帧，视频太长就自动把抽帧间隔拉大。
+     * 取帧先拿最近的关键帧（快），拿不到再退回精确定位；取到后按画面指纹去重：
+     * 跟已经留下的某一帧几乎一样（16x16 灰度平均差不到 10）就跳过，免得整张图全是重复画面。
      */
     public static JSONArray extractFrames(String videoPath, int intervalSec, int cols, int rows) throws IOException {
         intervalSec = Math.max(1, Math.min(60, intervalSec));
@@ -184,8 +184,8 @@ public class MediaProc {
             for (long ts = 0; ts < durationMs && frames < maxFrames; ts += stepMs) {
                 Bitmap frame = null;
                 try {
-                    // 快速取关键帧：GOP 大于采样间隔时同一关键帧会被反复采到，交给下面的签名去重剔除
-                    // （不用 OPTION_CLOSEST：实测精确逐帧 seek 比关键帧模式慢 20 倍，9 分钟视频抽帧要 5 分钟）
+                    // 先拿最近的关键帧，速度快；关键帧间隔比采样间隔大时会反复拿到同一帧，交给下面的去重过滤
+                    // 不直接用 OPTION_CLOSEST：实测精确定位比关键帧模式慢 20 倍，9 分钟的视频抽帧要 5 分钟
                     frame = mmr.getFrameAtTime(ts * 1000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
                     if (frame == null) frame = mmr.getFrameAtTime(ts * 1000L, MediaMetadataRetriever.OPTION_CLOSEST);
                 } catch (Exception ignored) {
@@ -193,7 +193,7 @@ public class MediaProc {
                 if (frame == null) continue;
                 frames++;
 
-                // 画面去重：与任意已保留帧几乎相同则跳过（不占网格位）
+                // 去重：跟已经留下的某一帧几乎一样就跳过，不占网格位置
                 byte[] sig = frameSignature(frame);
                 boolean dup = false;
                 for (byte[] kept : keptSignatures) {
@@ -214,7 +214,7 @@ public class MediaProc {
                     gc.drawColor(Color.WHITE);
                 }
 
-                // 画到单个单元格（保持比例居中黑边）
+                // 把这一帧等比缩放后放进一个格子，居中，空出来的地方留黑边
                 Bitmap cell = Bitmap.createBitmap(cellW, cellH, Bitmap.Config.ARGB_8888);
                 Canvas cc = new Canvas(cell);
                 cc.drawColor(Color.BLACK);
@@ -274,7 +274,7 @@ public class MediaProc {
         }
     }
 
-    /** 帧画面感知签名：裁掉底部 20%（字幕区，避免同画面换字幕被误判为不同），再缩到 16x16 灰度 */
+    /** 给画面算个指纹：先裁掉底部 20% 的字幕区（免得只是换了句字幕就被当成新画面），再缩成 16x16 的灰度小图 */
     private static byte[] frameSignature(Bitmap src) {
         int cropH = Math.max(1, (int) (src.getHeight() * 0.8f));
         Bitmap top = Bitmap.createBitmap(src, 0, 0, src.getWidth(), cropH);
@@ -292,14 +292,14 @@ public class MediaProc {
         return sig;
     }
 
-    /** 两个灰度签名的平均绝对差（0-255） */
+    /** 两个指纹的平均差距：每格灰度差取平均，0 是完全一样，255 是差得最远 */
     private static int meanAbsDiff(byte[] a, byte[] b) {
         long sum = 0;
         for (int i = 0; i < a.length; i++) sum += Math.abs((a[i] & 0xFF) - (b[i] & 0xFF));
         return (int) (sum / a.length);
     }
 
-    /** 按时间点截取单帧画面（返回 JPEG base64 data URL），用于「原片截图」格式 */
+    /** 截取某个时间点的一帧画面，返回 JPEG 的 base64 图片，「原片截图」用 */
     public static String extractScreenshot(String videoPath, int timestampSec) throws IOException {
         MediaMetadataRetriever mmr = new MediaMetadataRetriever();
         try {

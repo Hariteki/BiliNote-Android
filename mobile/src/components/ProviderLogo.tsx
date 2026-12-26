@@ -1,9 +1,8 @@
 import Icon from './Icon'
 
 /**
- * 各 AI 服务商的单色品牌图标（跟随文字颜色 currentColor）。
- * 路径来源：Simple Icons（openai / anthropic / googlegemini / deepseek / qwen / openrouter）
- * 与 LobeHub Icons（groq，Simple Icons 未收录）。
+ * 各家 AI 服务商的单色图标，颜色跟着文字走。
+ * 图标路径来自 Simple Icons；groq 那个 Simple Icons 没收，用的是 LobeHub Icons。
  */
 const PATHS: Record<string, string> = {
   openai:

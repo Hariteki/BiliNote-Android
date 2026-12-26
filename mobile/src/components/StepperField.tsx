@@ -8,14 +8,14 @@ interface StepperFieldProps {
   min: number
   max: number
   step?: number
-  /** 当前值无效或为空时，点按增减按钮使用的起始值 */
+  /** 输入框为空或填得不对时，点加减按钮从这个数开始算 */
   fallback: number
   icon?: string
   error?: string
   disabled?: boolean
 }
 
-/** MD3 数字步进输入：左侧标签，右侧数值框 + 48dp 填充色调图标按钮（− / +） */
+/** 数字步进输入框：左边是标签，右边是数值和减、加两个按钮 */
 export default function StepperField({
   label,
   value,

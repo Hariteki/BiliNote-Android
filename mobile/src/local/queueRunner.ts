@@ -12,10 +12,8 @@ import { isStandaloneApp } from './native'
 import { useTaskStore } from '../store/taskStore'
 
 /**
- * 开始任务的结果：
- * - started：已立即开始
- * - queued：已有任务在运行，该任务已加入排队序列，前序任务完成后自动开始
- * - error：未能开始的原因
+ * 点「开始」后的结果：started 是已经开跑了；queued 是前面有任务在跑、这个排上队了；
+ * error 是没能开始的原因。
  */
 export type StartOutcome = { started: true } | { queued: true } | { error: string }
 
@@ -34,16 +32,16 @@ function startEntry(taskId: string): string | null {
   q.removeEntry(taskId)
   q.setActiveTask(taskId)
   startTaskNow(taskId, runPayload)
-  // 立即更新任务卡片状态，避免等待下一个轮询周期
+  // 马上改任务卡片的状态，不用等下一轮轮询
   try {
     useTaskStore.getState().updateTaskContent(taskId, { status: 'PARSING', statusMessage: '' })
   } catch {
-    /* ignore */
+    /* 改不动就算了，不影响开始任务 */
   }
   return null
 }
 
-/** 按队列顺序把一组任务加入排队开始序列，返回实际新加入的个数 */
+/** 按队列顺序把这批任务排进「等着开始」的队伍，返回真正排进去的个数 */
 function enqueueStartInOrder(ids: string[]): number {
   const q = useQueueStore.getState()
   const order = q.entries.filter(e => ids.includes(e.taskId)).map(e => e.taskId)
@@ -55,8 +53,8 @@ function enqueueStartInOrder(ids: string[]): number {
 }
 
 /**
- * 开始队列里的某个任务；若已有任务在运行则自动加入排队序列，
- * 前序任务完成后会按排队顺序自动开始（不影响未被点过的其他等待任务）。
+ * 开始队列里某个任务：有任务在跑就排到「等着开始」的队伍里，前面的跑完自动轮到它。
+ * 没点过的其他任务不受影响。
  */
 export function tryStartQueuedTask(taskId: string): StartOutcome {
   const q = useQueueStore.getState()
@@ -70,7 +68,7 @@ export function tryStartQueuedTask(taskId: string): StartOutcome {
   return err ? { error: err } : { started: true }
 }
 
-/** 批量开始：按队列顺序依次执行选中的等待任务；有任务在运行则整体排队 */
+/** 批量开始：选中的任务按队列顺序一个个跑；已经有任务在跑就整批排队 */
 export function startBatchQueuedTasks(ids: string[]): StartOutcome {
   const q = useQueueStore.getState()
   const order = q.entries.filter(e => ids.includes(e.taskId)).map(e => e.taskId)
@@ -79,7 +77,7 @@ export function startBatchQueuedTasks(ids: string[]): StartOutcome {
     enqueueStartInOrder(ids)
     return { queued: true }
   }
-  // 其余任务进入排队序列，当前任务立即开始
+  // 第一个马上开跑，剩下的排上队
   for (const id of order.slice(1)) q.enqueueStart(id)
   const err = startEntry(order[0])
   return err ? { error: err } : { started: true }
@@ -89,7 +87,7 @@ export function cancelBatchQueue() {
   useQueueStore.getState().clearStartQueue()
 }
 
-/** 把等待中的任务按队列顺序追加到排队开始序列（去重），用于「全部继续」后继续处理剩余等待任务 */
+/** 「全部继续」时用：把剩下的等待任务按队列顺序排进「等着开始」的队伍（不会重复加） */
 export function appendBatchQueue(ids: string[]) {
   enqueueStartInOrder(ids)
 }
@@ -102,7 +100,7 @@ export function resumeQueuedTask(taskId: string) {
   resumeTask(taskId)
 }
 
-/** 任务结束（成功/失败）后清理当前活动任务标记，并自动开始排队序列中的下一个 */
+/** 盯着队列跑：一个任务结束后清掉「正在跑」的标记，然后自动开始排队里的下一个 */
 export function useQueueRunner() {
   useEffect(() => {
     if (!isStandaloneApp()) return
@@ -116,7 +114,7 @@ export function useQueueRunner() {
       if (q.entries.some(e => e.taskId === next)) {
         const err = startEntry(next)
         if (err) {
-          // 配置缺失等导致无法开始：任务已标记失败，等待下一个周期继续其后的任务
+          // 开不起来（比如缺配置）的话任务已经被标成失败了，下一轮再接着跑后面的
         }
       }
     }

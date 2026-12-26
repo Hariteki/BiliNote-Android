@@ -36,7 +36,7 @@ body {
   padding: 14px 20px 20px;
 }
 
-/* Tabs */
+/* 顶部三个切换标签：扫码 / 密码 / 短信 */
 .tabs {
   display: flex;
   gap: 4px;
@@ -78,7 +78,7 @@ body {
   to { opacity: 1; }
 }
 
-/* QR */
+/* 二维码区域，包括盖在上面的“已失效”遮罩 */
 .qr-wrap {
   display: flex;
   flex-direction: column;
@@ -150,7 +150,7 @@ body {
   font-weight: 500;
 }
 
-/* Fields */
+/* 输入框和表单 */
 .field {
   display: block;
   margin-bottom: 12px;
@@ -252,7 +252,7 @@ body {
   font-weight: 500;
 }
 
-/* Buttons */
+/* 按钮：实心主按钮、描边次按钮、小号按钮 */
 .btn {
   border: none;
   border-radius: 24px;
@@ -291,7 +291,7 @@ body {
   font-size: 13.5px;
 }
 
-/* Toast */
+/* 底部弹出、过一会儿自动消失的小提示条 */
 .toast {
   position: fixed;
   left: 50%;
@@ -311,7 +311,7 @@ body {
   display: none;
 }
 
-/* Success overlay */
+/* 登录成功后盖满全屏的提示层 */
 .success {
   position: fixed;
   inset: 0;

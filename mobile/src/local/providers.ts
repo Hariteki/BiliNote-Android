@@ -20,7 +20,7 @@ function parseModalities(raw: any): string[] | null {
   return null
 }
 
-/** 解析模型列表并过滤掉不支持视觉的模型（优先使用接口返回的 input_modalities 元数据） */
+/** 解析接口返回的模型列表，只留下能看图的：接口说明了支持图片就按说明来，没说明就靠名字猜 */
 function parseModels(body: string, providerName?: string): { ids: string[]; rawCount: number } {
   try {
     const json = JSON.parse(body || '{}')
@@ -68,7 +68,7 @@ function errorText(body: string, status: number): string {
   }
 }
 
-/** 本地实现：用用户自带 Key 拉取模型列表，失败时回退到预设清单 */
+/** 用用户自己的 Key 去拉模型列表，拉不到就退回到预设的模型清单 */
 export async function localProviderModels(data: {
   base_url: string
   api_key: string
@@ -96,7 +96,7 @@ export async function localProviderModels(data: {
       rawCount = parsed.rawCount
     } else {
       lastError = errorText(res.body || res.error || '', res.status)
-      // Key 明确错误时直接反馈，不要用预设掩盖
+      // Key 不对就直接报错，别拿预设清单糊弄过去
       if (res.status === 401 || res.status === 403) throw new ApiError(lastError, res.status)
     }
   } catch (err: any) {
@@ -146,7 +146,7 @@ export async function localTestProvider(data: {
 
 let probeImageCache = ''
 
-/** 生成一张极小的测试图片（64x64 JPEG），用于真实检测模型是否支持视觉输入 */
+/** 现画一张 64x64 的红底小图，用来实测模型能不能看图 */
 export function getVisionProbeImage(): string {
   if (probeImageCache) return probeImageCache
   try {
@@ -166,17 +166,16 @@ export function getVisionProbeImage(): string {
       return probeImageCache
     }
   } catch {
-    /* fallback 见下 */
+    /* 画不出来就用下面那张写死的图 */
   }
-  // 兜底：64x64 纯红 PNG（极小）
+  // 兜底用这张写死的 64x64 纯红 PNG
   probeImageCache =
     'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAWElEQVR4nO3PMQEAAAjAILV/aM3g4QcF6G4mAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB4A5BQAAFq6Q0zAAAAAElFTkSuQmCC'
   return probeImageCache
 }
 
 /**
- * 真实视觉能力检测：向模型发送一张图片并让它回复。
- * 只有通过的模型才允许作为笔记模型（强制视觉识别）。失败时抛出带原因的 ApiError。
+ * 实测模型能不能看图：发一张图过去看它答不答得上来，答不上就直接报错，不让它当笔记模型。
  */
 export async function probeModelVision(
   provider: LocalProvider,

@@ -1,6 +1,6 @@
 import { createStore, get, set, del } from 'idb-keyval'
 
-/** 独立模式本地持久化（IndexedDB），用于保存笔记结果与任务状态 */
+/** 独立模式用手机本地自带的数据库（IndexedDB）存笔记结果和任务状态 */
 const store = createStore('bilinote-local', 'kv')
 
 export function dbGet<T = any>(key: string): Promise<T | undefined> {

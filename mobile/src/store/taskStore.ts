@@ -71,7 +71,7 @@ interface TaskStore {
   currentTaskId: string | null
   hydrated: boolean
   syncStatus: HistorySyncStatus
-  /** 点击底栏「新建」时递增，用于重置创建页表单 */
+  /** 点底栏「新建」时会加一，创建页看到它变了就清空表单 */
   createFormTick: number
   setHydrated: () => void
   setSyncStatus: (status: HistorySyncStatus) => void
@@ -91,9 +91,8 @@ interface TaskStore {
 }
 
 /**
- * 与桌面端保持完全一致的数据结构与持久化 key（IndexedDB: task-storage）。
- * 同时通过 /api/history 伴随服务把所有设备的任务同步到本机，
- * 实现「任意设备访问都能看到全部历史笔记」。
+ * 全部笔记任务，存在浏览器本地的 IndexedDB 里，键名和数据结构都跟桌面端一样。
+ * 其他设备生成的历史记录也会同步过来，所以换哪台设备都能看到全部笔记。
  */
 export const useTaskStore = create<TaskStore>()(
   persist(
@@ -137,7 +136,7 @@ export const useTaskStore = create<TaskStore>()(
             if (task.id !== id) return task
             if (task.status === 'SUCCESS' && data.status === 'SUCCESS') return task
 
-            // 兼容旧数据：markdown 为字符串时封装为版本数组（与桌面端一致）
+            // 兼容老数据：markdown 还是字符串时，把它包成版本数组
             if (typeof data.markdown === 'string') {
               const prev = task.markdown
               const newVersion: MarkdownVersion = {
@@ -256,7 +255,7 @@ export const useTaskStore = create<TaskStore>()(
 
           let nextStatus = detail.status
           let nextMessage = detail.message || ''
-          // 防御：本地已有成功内容时，不因服务端临时状态被降级
+          // 本机已经有成功的笔记时，不因为服务端一时的中间状态把它降级
           if (
             existing.status === 'SUCCESS' &&
             localLatest &&
@@ -288,7 +287,7 @@ export const useTaskStore = create<TaskStore>()(
         setState(state => {
           const ids = new Set(serverIds)
           const tasks = state.tasks.filter(t => {
-            // 仅清理已经从服务端同步过的任务；本机新建尚未入库的任务保留
+            // 只删已经从服务端同步过的任务，本机刚建还没上传的留着
             if (!t.remoteUpdatedAt || t.remoteUpdatedAt <= 0) return true
             return ids.has(t.id)
           })
@@ -310,7 +309,7 @@ export const useTaskStore = create<TaskStore>()(
         if (!task) throw new Error('任务不存在')
         const baseForm = (payload || task.formData) as GenerateNotePayload
         if (isStandaloneApp()) {
-          // 独立模式：校验本地 Key/模型后可执行，再放回识别队列等待串行执行
+          // 独立 App：先确认本机 Key 和模型能用，再放回队列排队执行
           const resolved = applyAndroidPayload({ ...baseForm, task_id: id })
           const stored = stripSecrets(resolved)
           setState(state => ({
@@ -348,9 +347,9 @@ export const useTaskStore = create<TaskStore>()(
           clearTaskLocal(id)
           return
         }
-        // 同步删除服务端产物，避免其他设备再次同步回来
+        // 服务端那条也删掉，不然别的设备会把它同步回来
         deleteHistoryTask(id).catch(() => {
-          /* 历史服务不可用时仅删除本机记录 */
+          /* 历史服务连不上就算了，反正本机已经删了 */
         })
       },
 

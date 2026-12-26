@@ -106,7 +106,7 @@ export interface LocalAskRequest {
   model_name: string
 }
 
-/** 本地 RAG 问答：关键词检索 + 直接调用用户配置的大模型 */
+/** 本地问答：先从笔记和转写里找出相关片段，再交给用户自己配置的大模型回答 */
 export async function localChatAsk(data: LocalAskRequest) {
   const result = await loadLocalResult(data.task_id)
   if (!result) throw new ApiError('没有找到这条笔记的内容，无法问答', 404)

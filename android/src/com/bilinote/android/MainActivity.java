@@ -63,10 +63,10 @@ import java.util.concurrent.TimeUnit;
 import javax.crypto.Cipher;
 
 /**
- * BiliNote 独立安卓版：
- * - 界面：内嵌离线前端资源（assets/m），通过虚拟 https 域名加载，不访问任何远程前端/后端
- * - 引擎：Java 原生实现 B 站解析下载、抽帧拼图、云转写直连；LLM 通过原生 HTTP 桥直连用户配置的服务
- * - 用户 API Key 等配置保存在 WebView 本地存储中（应用私有）
+ * BiliNote 安卓独立版的主界面：
+ * - 界面：前端页面打包在 assets/m 里，用虚拟的 https 域名从本地读，不连任何远程前端/后端
+ * - 功能：B 站解析下载、抽帧、云转写都用 Java 在手机上做；大模型请求走原生 HTTP 桥，直接发给用户自己配的服务
+ * - 用户的 API Key 等设置存在 WebView 的本地存储里，属于应用私有数据
  */
 public class MainActivity extends Activity {
 
@@ -125,7 +125,7 @@ public class MainActivity extends Activity {
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setLoadWithOverviewMode(true);
         settings.setUseWideViewPort(true);
-        // 禁止页面缩放：双指放大/缩小、手势缩放控件、系统字体缩放都不应改变页面视口
+        // 禁止缩放：双指缩放、缩放按钮、系统字体大小都别影响页面排版
         settings.setSupportZoom(false);
         settings.setBuiltInZoomControls(false);
         settings.setDisplayZoomControls(false);
@@ -209,7 +209,7 @@ public class MainActivity extends Activity {
         return box;
     }
 
-    /* ---------------- 本地离线资源拦截 ---------------- */
+    /* ---------- 拦截虚拟域名，从本地 assets 里取页面和资源 ---------- */
 
     private String mimeOf(String path) {
         String lower = path.toLowerCase(java.util.Locale.ROOT);
@@ -257,7 +257,7 @@ public class MainActivity extends Activity {
                         "{\"code\":0,\"msg\":\"success\",\"data\":null}".getBytes(StandardCharsets.UTF_8));
                 return new WebResourceResponse("application/json", "utf-8", in);
             }
-            // 自定义移动端登录页（assets/bili-login）：仅登录弹窗 WebView 使用
+            // 自己写的手机版登录页（assets/bili-login），只给登录弹窗里的 WebView 用
             if (path.startsWith("/bili-login/")) {
                 try {
                     return serveAsset("bili-login/" + path.substring("/bili-login/".length()));
@@ -275,7 +275,7 @@ public class MainActivity extends Activity {
                 String lastSegment = rel.contains("/") ? rel.substring(rel.lastIndexOf('/') + 1) : rel;
                 boolean hasExtension = lastSegment.contains(".");
                 if (hasExtension) return notFound();
-                // SPA 路由（/m/settings/models 等）回退 index.html
+                // 前端是单页应用，/m/settings/models 这种没扩展名的路径一律返回 index.html，交给前端路由
                 return serveAsset("m/index.html");
             }
         } catch (Exception e) {
@@ -405,8 +405,8 @@ public class MainActivity extends Activity {
             super.onBackPressed();
             return;
         }
-        // 返回键按「层级」处理，不做浏览器历史后退：
-        // 页面脚本返回 handled（关闭弹层 / 退出多选 / 回到上一级）或 exit（顶层页面 → 退出 App）
+        // 返回键交给页面脚本按「层级」处理，不走浏览器历史后退：
+        // 脚本返回 handled 表示它自己处理了（关弹层、退出多选、回上一级）；返回 exit 表示已在最外层，直接退出 App
         webView.evaluateJavascript(
                 "(function(){try{return window.__bilinoteBack?window.__bilinoteBack():'legacy'}catch(e){return 'legacy'}})()",
                 value -> {
@@ -416,7 +416,7 @@ public class MainActivity extends Activity {
                         finish();
                         return;
                     }
-                    // 旧页面兜底：按浏览器历史后退
+                    // 页面没给处理函数时的老办法：能后退就按历史后退，不能就退出
                     if (webView != null && webView.canGoBack()) webView.goBack();
                     else finish();
                 });
@@ -444,7 +444,7 @@ public class MainActivity extends Activity {
         super.onDestroy();
     }
 
-    /* ---------------- JS 桥 ---------------- */
+    /* ---------- 给前端页面调用的 JS 桥 ---------- */
 
     private void sendNativeCallback(final String reqId, final boolean ok, final String dataJson, final String error) {
         String result;
@@ -475,10 +475,10 @@ public class MainActivity extends Activity {
     }
 
     /**
-     * 移动端登录弹窗：加载自制移动端登录页（assets/bili-login/login.html）。
-     * 页面以扫码登录为主，另提供密码登录与短信登录，全部走 B 站官方新版接口；
-     * 密码/短信登录的人机验证为极验弹窗（gt.js，270px 宽，适配手机屏幕）。
-     * 页面通过 {@link BiliLoginBridge} 原生桥发请求、保存登录态 Cookie，成功后调用 finish() 关闭弹窗。
+     * 弹出登录窗口，里面加载自己写的登录页（assets/bili-login/login.html）。
+     * 页面默认是短信登录，也能切到密码登录或扫码登录，背后调的都是 B 站官方新版接口；
+     * 密码和短信登录要先过极验人机验证（gt.js 弹窗，270px 宽，手机上放得下）。
+     * 页面通过 {@link BiliLoginBridge} 原生桥发请求、保存登录 Cookie，登录成功后调 finish() 关掉弹窗。
      */
     private void showBiliLoginDialog(CountDownLatch latch, String[] resultOut) {
         final String LOGIN_URL = "https://" + LOCAL_HOST + "/bili-login/login.html";
@@ -491,7 +491,7 @@ public class MainActivity extends Activity {
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setDatabaseEnabled(true);
-        // 不设置桌面 UA：沿用 WebView 默认的 Android 移动 UA，页面按 width=device-width 排版为移动端样式
+        // 不改 UA，留着 WebView 默认的安卓手机 UA，登录页才会按手机宽度排版
         s.setSupportZoom(false);
         s.setBuiltInZoomControls(false);
         s.setDisplayZoomControls(false);
@@ -513,13 +513,13 @@ public class MainActivity extends Activity {
 
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                // 登录页不跳转外链，防止误触离开登录流程
+                // 登录页里点任何链接都不跳转，免得手滑点出去离开登录流程
                 return true;
             }
         });
         loginView.loadUrl(LOGIN_URL);
 
-        // 顶部栏：标题 + 关闭按钮
+        // 自己搭个顶部栏：左边标题，右边关闭按钮
         LinearLayout rootLayout = new LinearLayout(this);
         rootLayout.setOrientation(LinearLayout.VERTICAL);
         rootLayout.setBackgroundColor(Color.parseColor("#FAF8FF"));
@@ -546,8 +546,8 @@ public class MainActivity extends Activity {
         dialog.setContentView(rootLayout);
         dialog.setCancelable(true);
 
-        // 登录成功自动关闭：轮询 WebView Cookie，SESSDATA 出现且与打开弹窗前不同时关闭
-        // （不能比较整串 Cookie：页面加载本身就会写入 buvid3 等无关 Cookie，已登录用户会被误判）
+        // 登录成功就自动关窗：每秒看一眼 WebView 的 Cookie，SESSDATA 出现了、而且和打开弹窗前不一样，就关
+        // 不能拿整串 Cookie 去比：页面一加载就会写 buvid3 之类的无关 Cookie，已经登录的人会被误判成刚登录成功
         final Handler handler = new Handler(Looper.getMainLooper());
         final String[] initialSess = {""};
         try {
@@ -615,10 +615,10 @@ public class MainActivity extends Activity {
     }
 
     /**
-     * 登录页专用原生桥（页面通过 BiliLoginAndroid.xxx 同步调用，方法运行在 WebView 的 JavaBridge 线程）：
-     * - 直接用官方新版接口发请求（不经过页面 fetch，避免跨域）
-     * - 从响应 Set-Cookie 里提取登录态并保存（BiliApi.mergeSetCookies + WebView CookieManager）
-     * - RSA 加密带盐密码（PKCS#1 v1.5，Base64）
+     * 登录页专用的原生桥（页面用 BiliLoginAndroid.xxx 直接同步调用，方法跑在 WebView 的 JavaBridge 线程上）：
+     * - 请求由原生代码调 B 站新版接口，不走页面 fetch，就没有跨域问题
+     * - 从响应的 Set-Cookie 里认出登录 Cookie，存两份：自己的偏好存储和 WebView 的 CookieManager
+     * - 顺手帮页面把密码做 RSA 加密（hash + 密码，PKCS#1 v1.5，结果转 Base64）
      */
     private class BiliLoginBridge {
         private String http(String method, String url, String formBody) {
@@ -661,13 +661,13 @@ public class MainActivity extends Activity {
             }
         }
 
-        /** 申请扫码登录二维码：data.url 为二维码内容，data.qrcode_key 用于轮询 */
+        /** 要一张扫码登录的二维码：data.url 是二维码内容，data.qrcode_key 是后面查状态的凭据 */
         @JavascriptInterface
         public String qrGenerate() {
             return http("GET", "https://passport.bilibili.com/x/passport-login/web/qrcode/generate", null);
         }
 
-        /** 轮询扫码状态：data.code 0=成功 86101=未扫码 86090=已扫码待确认 86038=已过期；成功时保存 Cookie */
+        /** 查扫码到哪一步了：data.code 0=成功，86101=还没扫，86090=扫了等确认，86038=二维码过期；成功时顺手存 Cookie */
         @JavascriptInterface
         public String qrPoll(String qrcodeKey) {
             try {
@@ -679,19 +679,19 @@ public class MainActivity extends Activity {
             }
         }
 
-        /** 申请人机验证参数（极验 gt/challenge 与登录 token） */
+        /** 取人机验证要用的参数（极验的 gt、challenge 和登录 token） */
         @JavascriptInterface
         public String captcha() {
             return http("GET", "https://passport.bilibili.com/x/passport-login/captcha?source=main_web", null);
         }
 
-        /** 获取 RSA 公钥与盐（密码需加密为 RSA(hash + 密码)） */
+        /** 取 RSA 公钥和盐（hash），密码要先拼成 hash+密码 再做 RSA 加密 */
         @JavascriptInterface
         public String publicKey() {
             return http("GET", "https://passport.bilibili.com/x/passport-login/web/key", null);
         }
 
-        /** 密码 RSA 加密：返回 Base64 密文；失败返回 ERR:xxx */
+        /** 用 RSA 公钥加密传进来的文本，返回 Base64 密文；失败返回 ERR:错误原因 */
         @JavascriptInterface
         public String rsaEncrypt(String text, String pemKey) {
             try {
@@ -711,25 +711,25 @@ public class MainActivity extends Activity {
             }
         }
 
-        /** 账号密码登录（表单已由页面编码）：成功时响应 Set-Cookie 带登录态 */
+        /** 账号密码登录，表单页面已经拼好了；成功的话响应头 Set-Cookie 里就带着登录态 */
         @JavascriptInterface
         public String passwordLogin(String form) {
             return http("POST", "https://passport.bilibili.com/x/passport-login/web/login", form == null ? "" : form);
         }
 
-        /** 发送短信验证码（需先通过极验）：成功返回 data.captcha_key */
+        /** 发短信验证码（得先过极验），成功后返回的 data.captcha_key 登录时要用 */
         @JavascriptInterface
         public String smsSend(String form) {
             return http("POST", "https://passport.bilibili.com/x/passport-login/web/sms/send", form == null ? "" : form);
         }
 
-        /** 短信验证码登录：成功时响应 Set-Cookie 带登录态 */
+        /** 用手机号和短信验证码登录，成功时响应头 Set-Cookie 里带着登录态 */
         @JavascriptInterface
         public String smsLogin(String form) {
             return http("POST", "https://passport.bilibili.com/x/passport-login/web/login/sms", form == null ? "" : form);
         }
 
-        /** 登录成功，关闭登录弹窗（触发 onDismiss 里保存 Cookie 并拉取登录状态） */
+        /** 登录成功了，关掉登录弹窗（关闭时会自动存 Cookie 并重新查登录状态） */
         @JavascriptInterface
         public void finish() {
             runOnUiThread(() -> {
@@ -738,7 +738,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** 从 Cookie 字符串中取某个 Cookie 的值（不存在返回空串） */
+    /** 从 Cookie 字符串里取某一项的值，没有就返回空字符串 */
     private static String cookieValue(String cookie, String name) {
         if (cookie == null || cookie.isEmpty()) return "";
         String prefix = name + "=";

@@ -4,7 +4,7 @@ import type { RefObject } from 'react'
 const FOCUSABLE =
   'button:not([disabled]), [href], input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
-/** 模态弹层焦点陷阱：打开时聚焦内部首个可交互元素，Tab 循环，Esc 关闭，关闭后还原焦点 */
+/** 把键盘焦点锁在弹层里：打开时自动聚焦第一个能点的东西，Tab 只在里面转圈，Esc 关闭，关掉后焦点回到原处 */
 export function useFocusTrap(
   ref: RefObject<HTMLElement | null>,
   open: boolean,

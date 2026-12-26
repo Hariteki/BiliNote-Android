@@ -10,7 +10,7 @@ interface ChatState {
   getMessages: (taskId: string) => ChatMessage[]
 }
 
-/** 与桌面端使用相同的 localStorage key，AI 问答记录可互通 */
+/** 和桌面端用同一个本地存储 key，两边的 AI 问答记录能互通 */
 export const useChatStore = create<ChatState>()(
   persist(
     (set, get) => ({

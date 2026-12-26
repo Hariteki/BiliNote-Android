@@ -38,7 +38,7 @@ const initialStatus: Status = {
   lastError: null,
 }
 
-/** 后端就绪检测：轮询 /api/sys_check，60 秒超时后展示失败与重试 */
+/** 检查后端准备好没有：每 2 秒问一次，60 秒还没好就报失败，让用户重试 */
 export function useBackendCheck(): BackendCheck {
   const [status, setStatus] = useState<Status>(initialStatus)
   const [tick, setTick] = useState(0)
@@ -52,7 +52,7 @@ export function useBackendCheck(): BackendCheck {
 
   useEffect(() => {
     if (isStandaloneApp()) {
-      // 独立模式：无远程后端，直接进入就绪状态
+      // 独立 App 不连远程后端，直接算就绪
       settledRef.current = true
       setStatus({ loading: false, initialized: true, failed: false, lastError: null })
       return

@@ -7,7 +7,7 @@ import FilterChip from '../../components/FilterChip'
 import { noteFormats, noteStyles } from '../../constants'
 import { useAndroidStore } from '../../store/androidStore'
 
-/** 生成默认设置：模型、笔记风格、格式、视频理解参数 */
+/** 生成默认设置：笔记风格、格式和看视频的参数 */
 export default function GenerationSettingsPage() {
   const navigate = useNavigate()
   const generation = useAndroidStore(s => s.generation)

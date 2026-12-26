@@ -27,7 +27,7 @@ function dedupe(list: string[]): string[] {
   return Array.from(new Set(list))
 }
 
-/** 云服务设置：服务商模板 + API Key + 模型（仅使用云服务商提供的模型，需通过视觉检测） */
+/** 云服务设置：选服务商、填 Key、挑模型，模型要能通过看图检测 */
 export default function AndroidProviderFormPage({ isCreate = false }: { isCreate?: boolean }) {
   const { id } = useParams()
   const navigate = useNavigate()
@@ -55,7 +55,7 @@ export default function AndroidProviderFormPage({ isCreate = false }: { isCreate
   const [probing, setProbing] = useState('')
 
   const preset = getCloudPreset(presetId)
-  // 使用服务商模板时固定用官方默认 API 地址，仅自定义服务需要手动填写
+  // 用预设服务商时地址固定，只有自定义才要自己填
   const isCustomPreset = presetId === 'custom' || !preset?.baseUrl
   const effectiveBaseUrl = (isCustomPreset ? baseUrl : preset?.baseUrl || baseUrl).trim()
   const existingPreset = existing ? getCloudPreset(existing.presetId) : undefined

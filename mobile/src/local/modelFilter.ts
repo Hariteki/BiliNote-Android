@@ -1,10 +1,9 @@
 import { cloudProviderPresets, getCloudPreset } from '../constants'
 
 /**
- * 模型清单过滤：只向用户展示可能支持视觉输入的模型。
- * - 明确属于嵌入 / 语音 / 图像生成 / 视频生成 / 审核 / 重排等类别的模型直接过滤
- * - 再按服务商家族规则过滤已知的纯文本系列
- * - 最终选择仍会经过真实视觉探测（probeModelVision），这里只做列表层面的预筛
+ * 过滤模型列表，只给用户看可能能看图的模型。
+ * 先按名字去掉做嵌入、语音、画图、视频、审核、重排这些明摆着不能看图的，
+ * 再按各家服务商的规则去掉已知只能处理文字的。这里只是粗筛，最后还会发张图实测。
  */
 
 const NON_VISION_PATTERNS: RegExp[] = [
@@ -40,7 +39,7 @@ const NON_VISION_PATTERNS: RegExp[] = [
   /cogvideo/i,
 ]
 
-/** 把 presetId 或服务商名称归一化为 preset id */
+/** 把预设 id 或服务商名字统一换成对应的预设 id，认不出来就返回空串 */
 export function resolveProviderPresetKey(input?: string): string {
   const raw = (input || '').trim().toLowerCase()
   if (!raw) return ''
@@ -62,7 +61,7 @@ function isKnownNonVisionName(modelName: string): boolean {
   return NON_VISION_PATTERNS.some(re => re.test(name))
 }
 
-/** 按服务商家族判断模型是否可能支持视觉（预设模型清单始终保留） */
+/** 按各家服务商的模型命名规则，猜这个模型能不能看图 */
 function matchesProviderVisionRules(key: string, modelName: string): boolean {
   const name = (modelName || '').toLowerCase()
   switch (key) {
@@ -97,7 +96,7 @@ function matchesProviderVisionRules(key: string, modelName: string): boolean {
   }
 }
 
-/** 判断单个模型名是否可能支持视觉输入（按 presetId 或服务商名称） */
+/** 判断一个模型能不能看图：预设清单里有的算能，名字明显不是的算不能，剩下的按服务商规则猜 */
 export function isVisionModelName(providerKeyOrName: string | undefined, modelName: string): boolean {
   const name = (modelName || '').trim()
   if (!name) return false
@@ -108,7 +107,7 @@ export function isVisionModelName(providerKeyOrName: string | undefined, modelNa
   return matchesProviderVisionRules(key, name)
 }
 
-/** 过滤掉明确不支持视觉的模型，保留通过预设清单或家族规则判断的模型 */
+/** 从模型列表里去掉不能看图的，顺便去重 */
 export function filterVisionModels(
   providerKeyOrName: string | undefined,
   models: string[],

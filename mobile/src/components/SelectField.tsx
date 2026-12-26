@@ -8,7 +8,7 @@ export interface SelectOption {
   label: string
   sub?: string
   icon?: string
-  /** 服务商 presetId：提供时渲染单色品牌图标 */
+  /** 服务商 presetId，填了就显示它家的单色图标 */
   logo?: string
   disabled?: boolean
 }

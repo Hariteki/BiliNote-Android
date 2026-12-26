@@ -1,10 +1,7 @@
 const BV_RE = /BV[0-9A-Za-z]{10}/i
 const AV_RE = /av(\d+)/i
 
-/**
- * 把用户输入（完整链接 / b23.tv 短链 / 分享文本 / BV 号 / av 号）整理成可解析的 B 站链接。
- * 无法识别时返回整理后的原字符串。
- */
+/** 把用户输的各种东西（链接、短链、分享文案、BV 号、av 号）整理成 B 站视频链接，认不出来就原样返回 */
 export function normalizeBiliInput(raw: string): string {
   const text = (raw || '').trim()
   if (!text) return ''
@@ -13,11 +10,11 @@ export function normalizeBiliInput(raw: string): string {
   if (urlMatch) {
     let url = urlMatch[0].replace(/[)\]}】）]+$/g, '')
     const bv = text.match(BV_RE)
-    // 分享文本里同时出现短链和 BV 号时补全 p 参数
+    // 分享文案里是短链，但文字里写了 p= 分P号，就把分P号补到短链上
     const p = text.match(/[?&]p=(\d+)/)
     if (!url.includes('bilibili.com/video/') && bv && /b23\.tv/i.test(url)) {
       const extra = p ? `?p=${p[1]}` : ''
-      // 保留短链交给原生端解析重定向，避免丢失参数
+      // 短链原样交给安卓端去跳转，自己拼长链接容易丢参数
       return url + (p && !url.includes('p=') ? extra : '')
     }
     if (/bilibili\.com\/video\//i.test(url) && p && !/[?&]p=/.test(url)) {

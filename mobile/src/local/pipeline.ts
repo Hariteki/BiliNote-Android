@@ -46,7 +46,7 @@ function loadPersistedStatuses() {
     for (const [id, entry] of Object.entries(obj)) {
       if (!entry || !entry.status) continue
       if (RUNNING_STATUSES.includes(entry.status)) {
-        // 上次 App 退出/被杀时仍在运行的任务 → 失败，用户可重试；等待中的 PENDING 保留继续排队
+        // 上次 App 被杀时还在跑的任务，改成失败让用户重试；还没开始的 PENDING 留着继续排队
         statusMap.set(id, { status: 'FAILED', message: '应用已退出或任务被中断，请重试' })
       } else {
         statusMap.set(id, entry)
@@ -54,7 +54,7 @@ function loadPersistedStatuses() {
     }
     persistStatuses()
   } catch {
-    /* ignore */
+    /* 读不出来就算了 */
   }
 }
 
@@ -62,7 +62,7 @@ function persistStatuses() {
   try {
     localStorage.setItem(STATUS_STORAGE_KEY, JSON.stringify(Object.fromEntries(statusMap)))
   } catch {
-    /* ignore */
+    /* 存不进去就算了 */
   }
 }
 
@@ -99,7 +99,7 @@ export function createPendingTask(payload: GenerateNotePayload): string {
   return taskId
 }
 
-/* ---------------- 任务级暂停/继续 ---------------- */
+/* ---------------- 暂停 / 继续任务 ---------------- */
 
 const pausedTasks = new Set<string>()
 const cancelledTasks = new Set<string>()
@@ -128,13 +128,13 @@ async function checkpoint(taskId: string) {
   }
 }
 
-/** 原生层用 NO_AUDIO_TRACK: 前缀标记「视频确实没有音轨」的错误 */
+/** 判断是不是「视频本来就没音轨」这类错（安卓那边会带 NO_AUDIO_TRACK 标记） */
 function isNoAudioError(err: any): boolean {
   const msg = String(err?.message || err || '')
   return msg.includes('NO_AUDIO_TRACK') || msg.includes('没有音轨') || msg.includes('未读取到音轨数据') || msg.includes('未找到可用音频流')
 }
 
-/** 真正开始执行一个已排队的任务（由用户点击开始触发） */
+/** 用户点了开始，任务才真正跑起来 */
 export function startTaskNow(taskId: string, payload: GenerateNotePayload) {
   cancelledTasks.delete(taskId)
   setStatus(taskId, 'PARSING')
@@ -169,7 +169,7 @@ async function runTask(taskId: string, payload: GenerateNotePayload) {
     if (!payload.provider_override || !payload.provider_override.base_url || !payload.provider_override.api_key) {
       throw new Error('缺少模型服务配置，请先在设置中完成 API Key 与模型配置')
     }
-    // 「原片截图」决定是否带图（画面理解）：未勾选时不下载视频、不抽帧、不把画面发给模型，只生成纯文字笔记
+    // 没勾选「原片截图」就不下载视频、不抽帧，只生成纯文字笔记
     const formats = payload.format || []
     const wantScreenshot = formats.includes('screenshot')
 
@@ -201,10 +201,10 @@ async function runTask(taskId: string, payload: GenerateNotePayload) {
     }
 
     const durationSec = Number(info.duration) || 0
-    // 长视频自动降低下载清晰度，避免手机存储/流量压力过大
+    // 视频越长下载清晰度越低，省手机空间和流量
     const videoQn = durationSec > 1800 ? 16 : durationSec > 600 ? 32 : 64
 
-    // 勾选了「原片截图」才下载视频用于抽帧（失败且已有字幕时回退纯文字）
+    // 勾选了「原片截图」才下载视频来抽帧
     let videoPath = ''
     if (wantScreenshot) {
       await checkpoint(taskId)
@@ -218,7 +218,7 @@ async function runTask(taskId: string, payload: GenerateNotePayload) {
         videoPath = video.path
       } catch (videoErr: any) {
         if (!transcript) throw videoErr
-        // 已有字幕时即使视频下载失败，也允许生成纯文字笔记
+        // 已经有字幕的话，视频下载失败也能生成纯文字笔记
         console.warn('[local] 视频下载失败，跳过画面理解', videoErr)
       }
     }
@@ -254,7 +254,7 @@ async function runTask(taskId: string, payload: GenerateNotePayload) {
         }
       }
       if (noAudioTrack) {
-        // 视频没有音轨：跳过语音转写，仅靠画面截图生成笔记
+        // 视频没有音轨就跳过转写，只靠画面截图生成笔记
         setStatus(taskId, 'DOWNLOADING', '该视频没有音轨，跳过语音转写…')
         console.warn('[local] 视频没有音轨，跳过转写，回退纯画面笔记')
       } else {
@@ -295,7 +295,7 @@ async function runTask(taskId: string, payload: GenerateNotePayload) {
             : '未获取到视频字幕或语音转写内容',
         )
       }
-      // 没有音轨 / 转写内容为空：允许仅根据画面截图生成笔记
+      // 没音轨或转写是空的也没关系，有画面截图就能生成笔记
       transcript = { language: 'zh', full_text: '', segments: [], raw: null }
     } else if (!transcript.segments?.length && transcript.full_text) {
       transcript.segments = [{ start: 0, end: audioMeta.duration || 0, text: transcript.full_text }]
@@ -318,7 +318,7 @@ async function runTask(taskId: string, payload: GenerateNotePayload) {
     await checkpoint(taskId)
     const provider = payload.provider_override
     setStatus(taskId, 'SUMMARIZING', '正在调用模型生成笔记…')
-    // Groq 视觉模型单请求最多 3 张图片，其余默认每请求最多 10 张
+    // Groq 一次最多只能带 3 张图，其它服务商一次最多 10 张
     const maxImagesPerRequest = (provider.type || '').toLowerCase() === 'groq' ? 3 : 10
     let markdown = await summarizeNote({
       provider: {

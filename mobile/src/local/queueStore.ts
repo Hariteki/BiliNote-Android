@@ -3,32 +3,29 @@ import { persist } from 'zustand/middleware'
 
 export interface QueueEntry {
   taskId: string
-  /** 已去掉任何密钥的生成参数快照；真正执行时再注入本地 Key */
+  /** 存下来的生成参数，里面不带任何密钥；真跑的时候再把本地的 Key 补上 */
   payload: any
   addedAt: number
 }
 
 interface QueueState {
   entries: QueueEntry[]
-  /** 当前正在识别的任务（一次只允许一个） */
+  /** 正在跑的那个任务，一次只允许有一个 */
   activeTaskId: string | null
-  /**
-   * 用户手动点过「开始」但暂时无法执行的任务，按点击顺序排队；
-   * 前一个任务结束后自动按此顺序开始。未被点过的等待任务不受影响。
-   */
+  /** 用户点过「开始」、但前面还有任务没跑完的，按点的顺序排着等自动开始 */
   startQueue: string[]
   addEntry: (taskId: string, payload: any) => void
   updatePayload: (taskId: string, payload: any) => void
   removeEntry: (taskId: string) => void
   setActiveTask: (taskId: string | null) => void
-  /** 加入排队开始序列（去重，保持先到先得）。返回 false 表示已在序列中 */
+  /** 排进「等着开始」的队伍，已经在里面了就返回 false */
   enqueueStart: (taskId: string) => boolean
   dequeueStart: (taskId: string) => void
   shiftStart: () => string | null
   clearStartQueue: () => void
 }
 
-/** 等待识别的队列：加入后不自动开始，由用户逐个点击开始 */
+/** 等待识别的任务队列：加进来不会自动开始，要用户自己点 */
 export const useQueueStore = create<QueueState>()(
   persist(
     (set, get) => ({

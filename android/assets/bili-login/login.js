@@ -1,5 +1,5 @@
-/* 哔哩哔哩移动端登录页：扫码 / 密码 / 短信。
- * 页面本身只负责 UI，所有网络请求与登录态 Cookie 保存都通过原生桥 BiliLoginAndroid 完成。 */
+/* B 站手机版登录页：扫码、密码、短信三种方式。
+ * 这个页面只管界面，所有网络请求和登录 Cookie 的保存都交给原生桥 BiliLoginAndroid 去做。 */
 (function () {
   'use strict';
 
@@ -46,7 +46,7 @@
     return document.getElementById(id);
   }
 
-  /* ---------- 通用：toast / 登录成功 ---------- */
+  /* ---------- 公共部分：小提示条和登录成功后的收尾 ---------- */
   var toastTimer = null;
   function toast(msg) {
     var el = $('toast');
@@ -72,7 +72,7 @@
     }, 650);
   }
 
-  /* ---------- Tab 切换 ---------- */
+  /* ---------- 切换登录方式的标签 ---------- */
   var tabs = [].slice.call(document.querySelectorAll('.tab'));
   var panels = { qr: $('panel-qr'), pwd: $('panel-pwd'), sms: $('panel-sms') };
   function switchTab(name) {
@@ -90,7 +90,7 @@
     });
   });
 
-  /* ---------- 扫码登录 ---------- */
+  /* ---------- 扫码登录：拿二维码、画出来、不停查状态 ---------- */
   var qrKey = null;
   var qrPollTimer = null;
   var qrExpireTimer = null;
@@ -217,7 +217,7 @@
     startQr();
   });
 
-  /* ---------- 极验人机验证 ---------- */
+  /* ---------- 极验人机验证：拖滑块那个弹窗 ---------- */
   function runCaptcha(onValidate, onFail) {
     var res = call('captcha');
     if (!res || res.code !== 0 || !res.data || !res.data.geetest) {
@@ -273,7 +273,7 @@
     if (btn) btn.disabled = !!busy;
   }
 
-  /* ---------- 密码登录 ---------- */
+  /* ---------- 密码登录：先过极验，再把密码加密后提交 ---------- */
   var pwdBtn = $('pwdSubmit');
   pwdBtn.addEventListener('click', function () {
     var user = $('pwdUser').value.trim();
@@ -368,7 +368,7 @@
     }
   }
 
-  /* ---------- 短信登录 ---------- */
+  /* ---------- 短信登录：发验证码、倒计时、填码登录 ---------- */
   var smsSendBtn = $('smsSend');
   var smsCount = 0;
   var smsTimer = null;
@@ -413,7 +413,7 @@
         var res = call(
           'smsSend',
           form({
-            // 新版接口 cid 传国际区号（中国大陆 86），不是旧接口的国家 id（1）
+            // 新版接口的 cid 填的是国际区号（中国大陆是 86），不是旧接口里的国家编号 1
             cid: 86,
             tel: phone,
             source: 'main_web',
@@ -518,5 +518,5 @@
     }
   });
 
-  /* ---------- 默认进入短信登录；切到扫码 Tab 时才加载二维码 ---------- */
+  /* 页面打开时默认停在短信登录（见 login.html）；切到扫码标签才会去要二维码（见 switchTab） */
 })();

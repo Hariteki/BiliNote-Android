@@ -31,10 +31,7 @@ import { isAndroidMode } from './utils/android'
 
 const mainRoutes = ['/', '/history', '/favorites', '/note', '/settings']
 
-/**
- * 页面层级：返回键回到「上一级」而不是浏览器历史里的「上一个页面」。
- * 子页面 → 父级路由；底部导航的顶层页面（历史/收藏夹/设置）→ 首页；首页/引导页 → 退出 App（返回 null）。
- */
+/** 按返回键该回哪个页面：子页面回上一级，底栏那几个大页面回首页，首页和引导页返回 null 表示该退出 App 了 */
 function parentRoute(pathname: string): string | null {
   const p = pathname.replace(/\/+$/, '') || '/'
   if (p === '/') return null
@@ -52,10 +49,8 @@ function parentRoute(pathname: string): string | null {
 }
 
 /**
- * 手机返回键（原生 onBackPressed 会调用 window.__bilinoteBack()）：
- *  - 返回 'handled' 表示已处理（页面已变化 / 弹层已关闭）
- *  - 返回 'exit' 表示已是顶层页面，由原生侧退出 App
- * 优先级：页面注册的浮层（如历史页多选模式）→ 打开的对话框/底部弹层/图片预览 → 上一级路由 → 退出
+ * 接管手机的物理返回键：安卓壳按下返回键时会调用 window.__bilinoteBack()。
+ * 返回 'handled' 表示页面这边处理掉了，返回 'exit' 表示已经退到头，让安卓壳退出 App。
  */
 function useAndroidBackHandler() {
   const navigate = useNavigate()
@@ -65,27 +60,27 @@ function useAndroidBackHandler() {
 
   useEffect(() => {
     const handler = (): string => {
-      // 1) 打开的对话框 / 底部弹层 / 图片预览：返回 = 关闭弹层（各组件都在 Esc 上挂了关闭逻辑）
+      // 1) 有弹窗、底部弹层或图片预览开着：返回就当按了 Esc，把它关掉
       if (document.querySelector('.dialog-scrim, .sheet-scrim, .image-viewer')) {
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
         return 'handled'
       }
-      // 2) 页面自己注册的返回拦截（例如历史页多选模式：返回 = 取消多选）
+      // 2) 页面自己要先处理返回的情况，比如历史页多选时，返回就是取消多选
       const overlayBack = (window as any).__bilinoteOverlayBack
       if (typeof overlayBack === 'function') {
         try {
           if (overlayBack() === true) return 'handled'
         } catch {
-          /* ignore */
+          /* 页面自己处理时出错，就当它没处理 */
         }
       }
-      // 3) 子页面 → 上一级父页面
+      // 3) 普通子页面，回到它的上一级
       const parent = parentRoute(locRef.current)
       if (parent) {
         navigate(parent)
         return 'handled'
       }
-      // 4) 顶层页面 → 退出 App
+      // 4) 已经是顶层页面了，交给安卓壳退出 App
       return 'exit'
     }
     ;(window as any).__bilinoteBack = handler
@@ -137,7 +132,7 @@ function AppShell() {
     document.documentElement.style.setProperty('--snackbar-offset', showNav ? '96px' : '16px')
   }, [showNav])
 
-  // 独立 App：首次启动强制引导完成 API Key / 视觉模型 / 生成参数设置
+  // 独立 App 第一次打开，要先做完设置（Key、能看图的模型、生成参数）才能用
   if (standalone && !setupOk && location.pathname !== '/onboarding') {
     return <Navigate to="/onboarding" replace />
   }

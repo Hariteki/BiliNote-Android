@@ -16,9 +16,8 @@ function hasContent(markdown: any): boolean {
 }
 
 /**
- * 跨设备历史同步：
- * 每 5 秒（以及页面重新可见 / 获得焦点时）拉取服务端历史摘要，
- * 仅对新增或已更新的任务拉取详情并合并进本地任务库。
+ * 同步其他设备生成的历史：每 5 秒拉一次服务端的任务列表（切回页面或窗口获得焦点时也会拉），
+ * 只对新增或更新过的任务再拉详情，合并到本机任务里。
  */
 export function useHistorySync(interval = 5000) {
   const mergeServerTask = useTaskStore(state => state.mergeServerTask)
@@ -36,7 +35,7 @@ export function useHistorySync(interval = 5000) {
       return
     }
     if (isAndroidMode) {
-      // 安卓版：不依赖后端 DB 里的模型配置，默认模型取本机云服务配置
+      // 安卓版不用后端数据库里的模型，默认模型用本机自己配的
       const local = getFirstAndroidModel()
       defaultsRef.current = local
         ? { model_name: local.model_name, provider_id: local.provider_id }
@@ -55,7 +54,7 @@ export function useHistorySync(interval = 5000) {
       }
       defaultsFetchedAtRef.current = Date.now()
     } catch {
-      /* 模型列表拉取失败不阻塞历史同步，下次再试 */
+      /* 拿不到模型列表也没事，不耽误历史同步，下次再试 */
     }
   }, [])
 
@@ -84,7 +83,7 @@ export function useHistorySync(interval = 5000) {
             mergeServerTask(detail, defaultsRef.current)
           }
         } catch {
-          /* 单个任务拉取失败不影响其余任务 */
+          /* 这一个没拉到就跳过，别影响其他任务 */
         }
       }
 
@@ -99,7 +98,7 @@ export function useHistorySync(interval = 5000) {
 
   useEffect(() => {
     if (isStandaloneApp()) {
-      // 独立模式：笔记历史全部保存在本机 IndexedDB，无需远端同步
+      // 独立 App 的笔记都在本机，不用跟远端同步
       setSyncStatus('ok')
       return
     }

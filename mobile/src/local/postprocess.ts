@@ -1,6 +1,6 @@
 import { invoke } from './native'
 
-/** 在笔记开头添加来源链接（与桌面端保持一致） */
+/** 在笔记最前面加一行来源链接，已经有了就换成新的 */
 export function prependSourceLink(markdown: string, sourceUrl: string): string {
   const source = (sourceUrl || '').trim()
   if (!source) return markdown
@@ -18,7 +18,7 @@ export function prependSourceLink(markdown: string, sourceUrl: string): string {
   return header
 }
 
-/** 把 *Content-[mm:ss] 标记替换为可跳转到原视频时间点的链接 */
+/** 把 *Content-[mm:ss] 这种标记换成能跳到原视频对应时间点的链接 */
 export function replaceContentMarkers(markdown: string, videoPageUrl: string): string {
   const pattern = /(?:\*?)Content-(?:\[(\d{2}):(\d{2})\]|(\d{2}):(\d{2}))/g
   return markdown.replace(pattern, (_m, h1, m1, h2, m2) => {
@@ -56,8 +56,7 @@ export function extractScreenshotTimestamps(markdown: string): ScreenshotTimesta
 }
 
 /**
- * 将模型输出的 *Screenshot-[mm:ss] 占位符替换为本地视频抽帧图片（data URL，离线可用）。
- * 这样「原片截图」格式无需任何服务器也能真正插入画面。
+ * 把模型输出的 *Screenshot-[mm:ss] 占位符换成从本地视频里截出来的图（直接内嵌成 data URL，离线也能看）。
  */
 export async function applyScreenshotMarkers(markdown: string, videoPath: string): Promise<string> {
   const stamps = extractScreenshotTimestamps(markdown)

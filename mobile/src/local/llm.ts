@@ -26,7 +26,7 @@ function extractErrorMessage(body: string, status: number): string {
       (Array.isArray(json?.detail) ? json.detail.map((d: any) => d?.msg || '').join('；') : '')
     if (msg) return String(msg)
   } catch {
-    /* 非 JSON 响应 */
+    /* 返回的不是 JSON，按纯文本处理 */
   }
   const trimmed = raw.trim()
   if (trimmed) return trimmed.slice(0, 300)
@@ -68,7 +68,7 @@ export interface ChatCompletionOptions {
   temperature?: number
 }
 
-/** 调用 OpenAI 兼容的 chat/completions（经原生 HTTP 桥，绕过 WebView CORS） */
+/** 调大模型的对话接口；请求走安卓原生网络发，不会被网页的跨域限制卡住 */
 export async function chatCompletion(
   provider: LocalProvider,
   model: string,
@@ -86,7 +86,7 @@ export async function chatCompletion(
   const isAnthropic = (provider.type || '').toLowerCase() === 'anthropic'
   let temperature: number | null =
     options.temperature === null || isAnthropic ? null : (options.temperature ?? 0.7)
-  // Anthropic OpenAI 兼容层要求 max_tokens；部分兼容服务也会显式要求
+  // Anthropic 的兼容接口必须要 max_tokens，就先给它带上 16384
   let maxTokens: number | null = isAnthropic ? 16384 : null
   let lastError = '模型请求失败'
 
@@ -108,7 +108,7 @@ export async function chatCompletion(
         timeoutMs,
       })
     } catch (err: any) {
-      // 桥接层异常（极少见）
+      // 连原生这一层都出错了（很少见）
       lastError = err?.message || '网络请求失败'
       if (attempt < maxAttempts - 1) {
         await sleep(1500 * Math.pow(2, attempt))
@@ -126,7 +126,7 @@ export async function chatCompletion(
       }
       const content = extractContent(data)
       if (!content) {
-        // 某些推理模型把内容放在 reasoning_content；若无 content 再兜底一次
+        // 有些推理模型把内容放在 reasoning_content 里，content 为空时就拿它兜底
         const reasoning = data?.choices?.[0]?.message?.reasoning_content
         if (typeof reasoning === 'string' && reasoning.trim()) return reasoning.trim()
         throw new Error('模型返回内容为空')
@@ -137,7 +137,7 @@ export async function chatCompletion(
     const msg = extractErrorMessage(result.body || result.error || '', result.status)
     lastError = msg
 
-    // 新模型不接受自定义 temperature：去掉后立即重试（不消耗额外重试次数）
+    // 有些新模型不让传 temperature，那就去掉再试一次，这次不算进重试次数
     if (
       temperature !== null &&
       /temperature/i.test(msg) &&
@@ -148,7 +148,7 @@ export async function chatCompletion(
       continue
     }
 
-    // 少数兼容服务要求必须携带 max_tokens：补上后重试
+    // 有的服务非要带 max_tokens，补上再试一次，同样不算进重试次数
     if (maxTokens === null && /max_tokens/i.test(msg) && /(required|missing|must|expected)/i.test(msg)) {
       maxTokens = 16384
       attempt -= 1
@@ -179,7 +179,7 @@ export interface SummarizeOptions {
   onProgress?: (message: string) => void
 }
 
-/** 分片生成 Markdown 笔记；长视频多片时再合并 */
+/** 生成 Markdown 笔记：内容太长就分几次发给模型，多份结果再合并成一份 */
 export async function summarizeNote(options: SummarizeOptions): Promise<string> {
   const maxBytes = options.maxRequestBytes ?? 12 * 1024 * 1024
   const maxImages = options.maxImagesPerRequest ?? 10
@@ -201,7 +201,7 @@ export async function summarizeNote(options: SummarizeOptions): Promise<string> 
   try {
     chunks = chunkContent(segments, images, promptOpts, maxBytes, maxImages)
   } catch {
-    // 图片过大时退回纯文本分片
+    // 图片太大分不下时，就扔掉图片只按文字来分片
     chunks = chunkContent(segments, [], promptOpts, maxBytes, maxImages)
   }
   if (!chunks.length) chunks = [{ segments, images: [] }]

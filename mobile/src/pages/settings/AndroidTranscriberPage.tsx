@@ -9,7 +9,7 @@ import { useSnackbar } from '../../components/Snackbar'
 import { androidTranscriberOptions } from '../../constants'
 import { useAndroidStore } from '../../store/androidStore'
 
-/** 云转写引擎：必剪 / OpenAI 语音转写 / Groq */
+/** 云转写引擎设置：必剪、OpenAI 或 Groq */
 export default function AndroidTranscriberPage() {
   const navigate = useNavigate()
   const { show } = useSnackbar()

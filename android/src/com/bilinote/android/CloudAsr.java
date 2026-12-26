@@ -17,10 +17,10 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * 云端语音转写直连（在手机本地调用，无需自建后端）：
- * - bcut：必剪在线接口（免费，无需 Key）
- * - openai：OpenAI 语音转写（复用用户 OpenAI API Key，gpt-transcribe，单文件 25MB）
- * - groq：Groq whisper-large-v3-turbo（用户自带 API Key）
+ * 在手机上直接调云端的语音转文字服务，不用自己的服务器。支持三家：
+ * - bcut：必剪的接口，免费，不用填 Key
+ * - openai：用自己填的 OpenAI Key，单文件不能超过 25MB
+ * - groq：用自己填的 Groq Key，模型是 whisper-large-v3-turbo
  */
 public class CloudAsr {
 
@@ -69,7 +69,7 @@ public class CloudAsr {
         return b.isEmpty() ? ("HTTP " + status) : b.substring(0, Math.min(200, b.length()));
     }
 
-    /* ---------------- 必剪 bcut ---------------- */
+    /* ---------- 必剪转写：免费，不用 Key ---------- */
 
     private static JSONObject bcut(String audioPath) throws Exception {
         final String base = "https://member.bilibili.com/x/bcut/rubick-interface";
@@ -184,7 +184,7 @@ public class CloudAsr {
         return buildTranscript(rj.optString("language", "zh"), segments, "bcut");
     }
 
-    /* ---------------- OpenAI 语音转写（gpt-transcribe，兼容 whisper-1 回退） ---------------- */
+    /* ---------- OpenAI 语音转写：先试 gpt-transcribe，不行再退回 whisper-1 ---------- */
 
     private static JSONObject openai(String audioPath, String apiKey, String baseUrl, double durationSec) throws Exception {
         String key = apiKey == null ? "" : apiKey.trim();
@@ -204,7 +204,7 @@ public class CloudAsr {
             audioBytes = HttpClient.readAll(fis);
         }
 
-        // 先按官方推荐 gpt-transcribe + verbose_json 请求；若模型/格式不支持则逐级回退
+        // 先按官方推荐的 gpt-transcribe + verbose_json 试；账号不支持这个模型或格式就换下一种组合再试
         String[] models = {"gpt-transcribe", "whisper-1"};
         String[] formats = {"verbose_json", ""};
         HttpClient.Response lastRes = null;
@@ -270,7 +270,7 @@ public class CloudAsr {
         throw new IOException("OpenAI 转写失败：" + detail);
     }
 
-    /* ---------------- Groq whisper ---------------- */
+    /* ---------- Groq 语音转写 ---------- */
 
     private static JSONObject groq(String audioPath, String apiKey, double durationSec) throws Exception {
         String key = apiKey == null ? "" : apiKey.trim();
@@ -330,7 +330,7 @@ public class CloudAsr {
         return buildTranscript(json.optString("language", "zh"), segments, "groq");
     }
 
-    /* ---------------- multipart 工具 ---------------- */
+    /* ---------- 拼 multipart 表单的小工具 ---------- */
 
     private static void writeBytes(ByteArrayOutputStream bos, byte[] data) throws IOException {
         bos.write(data);

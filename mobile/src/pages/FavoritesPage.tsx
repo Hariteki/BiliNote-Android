@@ -154,7 +154,7 @@ export default function FavoritesPage() {
     void loadFolderVideos(folder, 1)
   }
 
-  // 返回键：在某个收藏夹内（二级视图）时，返回 = 回到收藏夹列表（由 App 的全局返回处理器调用）
+  // 在收藏夹里按返回键，先回到收藏夹列表（由 App 统一处理返回）
   useEffect(() => {
     if (!activeFolder) return
     ;(window as any).__bilinoteOverlayBack = () => {
@@ -168,7 +168,7 @@ export default function FavoritesPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeFolder])
 
-  /** 队列/正在识别/已完成的视频视为已处理，避免重复加入 */
+  /** 在队列里、正在识别、已完成的都算处理过，别重复加 */
   const processedBvids = useMemo(() => {
     const set = new Set<string>()
     for (const t of tasks) {
@@ -262,7 +262,7 @@ export default function FavoritesPage() {
         const taskId = createPendingTask(stripped)
         addPendingTask(taskId, 'bilibili', {
           ...(stripped as any),
-          // 队列尚未解析，先用收藏夹信息展示标题/封面
+          // 任务还没解析出信息，先用收藏夹里的标题和封面顶上
           _favTitle: v.title,
           _favCover: v.cover || '',
           _favDuration: v.duration || 0,

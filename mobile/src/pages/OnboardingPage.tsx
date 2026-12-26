@@ -52,7 +52,7 @@ export default function OnboardingPage() {
 
   const [step, setStep] = useState(1)
 
-  // Step 1
+  // 第 1 步要填的东西
   const [presetId, setPresetId] = useState('openai')
   const preset = getCloudPreset(presetId) || cloudProviderPresets[0]
   const [apiKey, setApiKey] = useState('')
@@ -64,7 +64,7 @@ export default function OnboardingPage() {
   const [probingModel, setProbingModel] = useState('')
   const [stepError, setStepError] = useState('')
 
-  // Step 3
+  // 最后一步的转写设置
   const [trType, setTrType] = useState(transcriberType || 'bcut')
   const openaiProvider = providers.find(p => p.presetId === 'openai' && p.apiKey.trim())
   const [openaiKeyInput, setOpenaiKeyInput] = useState(openaiProvider?.apiKey || '')
@@ -99,7 +99,7 @@ export default function OnboardingPage() {
     }
   }
 
-  /** 第 1 步：校验并保存 API Key，拉取模型列表后进入下一步选择模型 */
+  /** 第 1 步点「下一步」：先检查 Key、拉模型列表，然后去选模型 */
   const handleGoModels = async () => {
     const key = apiKey.trim()
     const base = baseUrl.trim()
@@ -120,14 +120,14 @@ export default function OnboardingPage() {
         api_key: key,
         name: preset.name,
       })
-      // 只展示可能支持视觉输入的模型
+      // 只留可能支持看图的模型
       nextModels = dedupe(filterVisionModels(presetId, [...preset.models, ...normalizeModelNames(data)]))
       if (!nextModels.length) {
         setStepError('未获取到模型列表')
         return
       }
     } catch (err: any) {
-      // 服务商未返回模型列表时退回预设列表；预设也为空才阻止继续
+      // 拿不到模型列表就用预设的；预设也没有才拦着不让走
       if (!preset.models.length) {
         setStepError(errorMessage(err, '拉取模型列表失败'))
         return
@@ -135,7 +135,7 @@ export default function OnboardingPage() {
     } finally {
       setLoadingModels(false)
     }
-    // 清理之前未完成选模型留下的草稿服务商
+    // 把上次选到一半留下的空服务商清掉
     for (const p of providers) {
       if (p.models.length === 0 && p.presetId !== presetId) removeProvider(p.id)
     }

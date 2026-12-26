@@ -58,30 +58,21 @@ export const providerIcon = (logo?: string, name?: string): string => {
   return 'smart_toy'
 }
 
-/* ---------------- 安卓版：云服务商预设（用户自带 API Key） ---------------- */
+/* ---------------- 安卓版：各家云服务的预设，用户填自己的 API Key ---------------- */
 
 export interface CloudProviderPreset {
   id: string
   name: string
   logo: string
   baseUrl: string
-  /** 预设推荐的视觉模型；接口拉取失败时作为兜底展示 */
+  /** 预设里推荐能看图的模型，在线拉取失败时拿来兜底 */
   models: string[]
   hint?: string
-  /** 根据 API Key 前缀自动识别服务商（可识别时优先） */
+  /** 从 Key 的开头就能认出是哪家的，用来自动选中服务商 */
   keyPrefixes?: string[]
 }
 
-/**
- * 2026-12 已核对官方文档的 OpenAI 兼容接入模板：
- * - OpenAI: https://platform.openai.com/docs/models（gpt-5.5/gpt-5.4 系列均支持文本+图片输入）
- * - Anthropic: https://platform.claude.com/docs/en/cli-sdks-libraries/libraries/openai-sdk（base https://api.anthropic.com/v1/）
- * - DeepSeek: https://api-docs.deepseek.com/guides/vision（deepseek-flash 支持视觉；deepseek-v4-pro 不支持）
- * - 通义千问: https://help.aliyun.com/zh/model-studio/qwen-vl-compatible-with-openai（旧域名仍可用）
- * - Gemini: https://ai.google.dev/gemini-api/docs/openai（base https://generativelanguage.googleapis.com/v1beta/openai/）
- * - Groq: https://console.groq.com/docs/vision（qwen/qwen3.8-27b，单请求最多 3 张图片）
- * - OpenRouter: https://openrouter.ai/docs（模型列表动态获取）
- */
+/** 各家云服务的接入地址和推荐模型，照着官网文档填好的，用户填上自己的 Key 就能用 */
 export const cloudProviderPresets: CloudProviderPreset[] = [
   {
     id: 'openai',
@@ -158,7 +149,7 @@ export function getCloudPreset(presetId: string): CloudProviderPreset | undefine
   return cloudProviderPresets.find(p => p.id === presetId)
 }
 
-/** 根据 API Key 前缀推测服务商（仅用于可明确识别的前缀） */
+/** 看 Key 的开头猜是哪家服务商，只认几个特征明显的开头 */
 export function detectProviderByKey(rawKey: string): string | null {
   const key = (rawKey || '').trim()
   if (!key) return null
@@ -169,7 +160,7 @@ export function detectProviderByKey(rawKey: string): string | null {
   return null
 }
 
-/** 兼容旧引用：所有可选模型都会经过真实视觉探测，这里不再靠模型名判断 */
+/** 老代码还在调这个函数：现在每个模型都会真的发图测过，这里只要有名字就算能用 */
 export function modelSupportsVision(modelName: string): boolean {
   return !!modelName
 }
@@ -188,7 +179,7 @@ export interface TaskPhase {
   desc: string
 }
 
-/** 与后端 TaskStatus 一一对应的真实生成阶段（顺序即执行顺序） */
+/** 生成笔记的各个阶段，按执行先后排，和后端的任务状态一一对应 */
 export const taskPhases: TaskPhase[] = [
   {
     key: 'PENDING',

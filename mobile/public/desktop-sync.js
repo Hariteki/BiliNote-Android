@@ -1,7 +1,6 @@
-/* BiliNote 桌面端跨设备历史同步脚本（由 nginx 注入到桌面端 index.html 末尾）。
- * 与移动端共用 /api/history 伴随服务与 IndexedDB task-storage 数据结构，
- * 让桌面端在任意浏览器/电脑上也能看到所有设备生成的历史笔记。
- * 任何异常都会被静默吞掉，不影响桌面端原有功能。
+/* 给电脑版网页加的历史同步脚本，由 nginx 塞进桌面端页面末尾。
+ * 它和手机版读写同一份历史记录，所以在哪台电脑上打开都能看到所有设备生成的笔记。
+ * 出了任何错都悄悄吞掉，不影响电脑版原来的功能。
  */
 ;(function () {
   if (window.__bilinoteDesktopSync) return
@@ -243,7 +242,7 @@
         var seen = readList(LS_SEEN)
         var tomb = readList(LS_TOMB)
 
-        // 桌面端本地删除检测：之前见过、现在消失且未打墓碑 → 同步删除服务端记录
+        // 发现本地删了笔记：之前列表里有、现在没了、也不是同步时删的，就把服务端的也删掉
         var deletedNow = seen.filter(function (id) {
           return currentIds.indexOf(id) === -1 && tomb.indexOf(id) === -1
         })
@@ -316,7 +315,7 @@
             })
 
             return chain.then(function () {
-              // 其他设备删除的任务：服务端已不存在且本地已同步过的任务移除
+              // 别的设备删掉的笔记：本地这份同步过、服务端又已经没有，就跟着移除
               var beforeLen = tasks.length
               tasks = tasks.filter(function (t) {
                 if (!t.remoteUpdatedAt || t.remoteUpdatedAt <= 0) return true
