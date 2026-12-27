@@ -8,6 +8,12 @@
 
 当前版本：**v1.0.2**
 
+<p align="center">
+  <img src="docs/screenshots/home.jpg" width="42%" alt="首页：粘贴 B 站链接" />
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/note.jpg" width="42%" alt="生成的笔记" />
+</p>
+
 ## 能干啥
 
 - **B 站视频转笔记**：填 B 站视频链接 / BV 号 / 分享文本，自动转成 Markdown 笔记（导图、原片截图、转写原文、笔记问答）
