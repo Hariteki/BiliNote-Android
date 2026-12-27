@@ -169,14 +169,6 @@ export default function FavoritesPage() {
     void loadFolderVideos(folder, 1)
   }
 
-  // 进到某个收藏夹里就把底部导航栏收起来，空间全留给视频列表
-  useEffect(() => {
-    window.dispatchEvent(new CustomEvent('bilinote:nav-lock', { detail: !!activeFolder }))
-    return () => {
-      window.dispatchEvent(new CustomEvent('bilinote:nav-lock', { detail: false }))
-    }
-  }, [activeFolder])
-
   // 手机返回键：先关弹层 / 搜索，再回收藏夹列表（由 App 统一处理返回）
   useEffect(() => {
     if (!activeFolder) return
