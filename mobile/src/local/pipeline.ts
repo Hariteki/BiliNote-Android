@@ -163,7 +163,22 @@ interface BiliFetchPayload {
   }
 }
 
+/** 任务结束告诉原生一声：应用在后台时由原生弹系统通知（前台原生会忽略） */
+function notifyTaskFinished(taskId: string, title: string, success: boolean, message = '') {
+  try {
+    invoke('notifyTaskFinished', {
+      taskId,
+      title: title || '未命名视频',
+      success,
+      message: message || '',
+    }).catch(() => {})
+  } catch {
+    /* 通知失败不影响任务本身 */
+  }
+}
+
 async function runTask(taskId: string, payload: GenerateNotePayload) {
+  let taskTitle = ''
   try {
     const url = normalizeBiliInput(payload.video_url)
     if (!payload.provider_override || !payload.provider_override.base_url || !payload.provider_override.api_key) {
@@ -178,6 +193,7 @@ async function runTask(taskId: string, payload: GenerateNotePayload) {
     const fetched = await invoke<BiliFetchPayload>('biliFetchInfo', { url })
     await checkpoint(taskId)
     const info = fetched.info
+    taskTitle = info.title || '未命名视频'
     const tags = [info.tname, info.desc ? info.desc.slice(0, 60) : ''].filter(Boolean)
 
     const audioMeta = {
@@ -388,10 +404,13 @@ async function runTask(taskId: string, payload: GenerateNotePayload) {
       audio_meta: audioMeta,
     })
     setStatus(taskId, 'SUCCESS')
+    notifyTaskFinished(taskId, taskTitle, true)
   } catch (err: any) {
     if (cancelledTasks.has(taskId)) return
     console.error('[local] task failed', taskId, err)
-    setStatus(taskId, 'FAILED', err?.message || '生成失败')
+    const failMessage = err?.message || '生成失败'
+    setStatus(taskId, 'FAILED', failMessage)
+    notifyTaskFinished(taskId, taskTitle, false, failMessage)
   } finally {
     pausedTasks.delete(taskId)
   }

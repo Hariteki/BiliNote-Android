@@ -1,5 +1,6 @@
 package com.bilinote.android;
 
+import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.Dialog;
@@ -8,9 +9,11 @@ import android.content.ClipboardManager;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -75,6 +78,14 @@ public class MainActivity extends Activity {
     private static final String LOCAL_URL = "https://" + LOCAL_HOST + "/m/";
     private static final String UA_SUFFIX = " BiliNoteAndroid/2.0";
     private static final int REQ_FILE_CHOOSER = 1001;
+    private static final int REQ_NOTIFICATIONS = 1002;
+    // 当前 App 是不是在前台：回到后台时每完成一个任务弹系统通知，前台不弹
+    private static volatile boolean appForeground = false;
+
+    /** 给 TaskNotifier 用：App 现在是不是在前台 */
+    public static boolean isAppForeground() {
+        return appForeground;
+    }
 
     private WebView webView;
     private FrameLayout root;
@@ -148,6 +159,11 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         setContentView(root);
+        TaskNotifier.ensureChannel(this);
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFICATIONS);
+        }
         pendingShareText = extractShareText(getIntent());
         webView.loadUrl(buildStartUrl());
     }
@@ -425,12 +441,14 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        appForeground = true;
         if (webView != null) webView.onResume();
     }
 
     @Override
     protected void onPause() {
         super.onPause();
+        appForeground = false;
         if (webView != null) webView.onPause();
     }
 

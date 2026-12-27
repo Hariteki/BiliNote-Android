@@ -36,6 +36,8 @@ public class NativeEngine {
                 return LocalAsr.startDownload(ctx).toString();
             case "localAsrDelete":
                 return LocalAsr.deleteModel(ctx).toString();
+            case "notifyTaskFinished":
+                return actionNotifyTaskFinished(ctx, args);
             case "extractScreenshot":
                 return actionExtractScreenshot(args);
             case "biliFavFolders":
@@ -161,6 +163,18 @@ public class NativeEngine {
         double duration = args.optDouble("durationSec", 0);
         JSONObject transcript = CloudAsr.transcribe(type, audioPath, groqKey, openaiKey, openaiBase, duration);
         return transcript.toString();
+    }
+
+    private static String actionNotifyTaskFinished(Context ctx, JSONObject args) throws Exception {
+        String taskId = args.optString("taskId", "");
+        String title = args.optString("title", "");
+        boolean success = args.optBoolean("success", true);
+        String message = args.optString("message", "");
+        // 只有 App 在后台时才会真的弹通知，前台调用会被忽略
+        boolean shown = TaskNotifier.notifyFinished(ctx, taskId, title, success, message);
+        JSONObject out = new JSONObject();
+        out.put("shown", shown);
+        return out.toString();
     }
 
     private static String actionExtractScreenshot(JSONObject args) throws Exception {
