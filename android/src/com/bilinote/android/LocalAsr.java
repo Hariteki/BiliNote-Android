@@ -36,7 +36,7 @@ import java.util.Arrays;
 
 /**
  * 本地语音转文字：用 sherpa-onnx 在手机 CPU 上跑 SenseVoice 小模型，不需要联网、不需要 Key。
- * 骁龙和联发科都是 CPU 推理，哪家芯片都能用；模型第一次用时下载到应用私有目录（约 228MB）。
+ * 骁龙和联发科都是 CPU 推理，哪家芯片都能用；模型放应用私有目录（约 228MB）：普通版联网下载，内置模型版从 APK 里解压。
  * 识别前先用 Silero VAD 把长音频切成一小段一小段（最多 20 秒），再逐段转文字，顺便得到时间戳。
  */
 public class LocalAsr {
@@ -46,6 +46,11 @@ public class LocalAsr {
     private static final String TOKENS_FILE = "tokens.txt";
     private static final String VAD_FILE = "silero_vad.onnx";
     private static final String VAD_ASSET = "bili-asr/silero_vad.onnx";
+
+    // 内置模型版会在 APK 的 assets 里带一份模型（--with-model 打包），普通版没有
+    private static final String BUNDLED_DIR = "bili-asr/model";
+    private static final String BUNDLED_MODEL = BUNDLED_DIR + "/" + MODEL_FILE;
+    private static final String BUNDLED_TOKENS = BUNDLED_DIR + "/" + TOKENS_FILE;
 
     // 模型文件的准确大小和 SHA-256：下载完拿来核对，防止下到半截或下错文件
     private static final long MODEL_BYTES = 239233841L;
@@ -81,6 +86,21 @@ public class LocalAsr {
         return dir;
     }
 
+    private static Boolean bundledCache = null;
+
+    /** APK 里有没有自带模型（内置模型版才有） */
+    private static boolean hasBundledModel(Context ctx) {
+        if (bundledCache != null) return bundledCache;
+        boolean ok;
+        try (InputStream in = ctx.getAssets().open(BUNDLED_MODEL)) {
+            ok = true;
+        } catch (Exception e) {
+            ok = false;
+        }
+        bundledCache = ok;
+        return ok;
+    }
+
     /** 模型和词表都在、大小也对，就算装好了 */
     public static boolean isInstalled(Context ctx) {
         File dir = modelDir(ctx);
@@ -104,27 +124,90 @@ public class LocalAsr {
         out.put("stage", downloadStage);
         out.put("source", downloadSource);
         out.put("error", lastError);
+        out.put("bundled", hasBundledModel(ctx));
         out.put("engine", "sherpa-onnx");
         out.put("model", "SenseVoice-Small int8");
         out.put("sizeMB", 228);
         return out;
     }
 
-    /** 开始下载模型（后台线程下，前端轮询 status 看进度） */
+    /** 内置模型版：App 启动就在后台把包里的模型解压出来，用户不用下载 */
+    public static void prepareBundled(Context ctx) {
+        try {
+            if (isInstalled(ctx) || !hasBundledModel(ctx)) return;
+            startDownload(ctx);
+        } catch (Exception ignored) {
+        }
+    }
+
+    /** 开始准备模型：内置模型版直接解压包里的，普通版才联网下载（都在后台线程跑，前端轮询 status 看进度） */
     public static JSONObject startDownload(Context ctx) throws Exception {
         synchronized (LocalAsr.class) {
             if (isInstalled(ctx) || downloading) return status(ctx);
             downloading = true;
             downloadedBytes = 0;
             lastError = "";
-            downloadSource = "";
-            downloadStage = "downloading";
+            final boolean bundled = hasBundledModel(ctx);
+            downloadSource = bundled ? "内置模型" : "";
+            downloadStage = bundled ? "extracting" : "downloading";
             final Context app = ctx.getApplicationContext();
-            Thread th = new Thread(() -> doDownload(app), "local-asr-download");
+            Thread th = new Thread(() -> {
+                if (bundled) {
+                    try {
+                        extractFromAssets(app);
+                    } catch (Exception e) {
+                        lastError = "内置模型解压失败：" + (e.getMessage() == null ? e.toString() : e.getMessage());
+                        deleteQuietly(new File(modelDir(app), MODEL_FILE + ".part"));
+                        deleteQuietly(new File(modelDir(app), TOKENS_FILE + ".part"));
+                    } finally {
+                        downloadedBytes = isInstalled(app) ? TOTAL_BYTES : 0;
+                        downloading = false;
+                        downloadStage = "";
+                    }
+                    if (isInstalled(app)) Log.i(TAG, "bundled model ready");
+                } else {
+                    doDownload(app);
+                }
+            }, bundled ? "local-asr-bundled" : "local-asr-download");
             th.setDaemon(true);
             th.start();
             return status(ctx);
         }
+    }
+
+    // 同一时间只让一个线程解压
+    private static final Object INSTALL_LOCK = new Object();
+
+    /** 把 APK 里自带的模型复制到私有目录（先写 .part，复制完核对大小再改名） */
+    private static void extractFromAssets(Context ctx) throws IOException {
+        synchronized (INSTALL_LOCK) {
+            if (isInstalled(ctx)) return;
+            File dir = modelDir(ctx);
+            copyAsset(ctx, BUNDLED_MODEL, new File(dir, MODEL_FILE), MODEL_BYTES, 0);
+            copyAsset(ctx, BUNDLED_TOKENS, new File(dir, TOKENS_FILE), TOKENS_BYTES, MODEL_BYTES);
+            ensureVad(ctx);
+        }
+    }
+
+    private static void copyAsset(Context ctx, String asset, File target, long expectedSize, long baseOffset) throws IOException {
+        File part = new File(target.getParentFile(), target.getName() + ".part");
+        try (InputStream in = ctx.getAssets().open(asset);
+             OutputStream out = new FileOutputStream(part, false)) {
+            byte[] buf = new byte[128 * 1024];
+            long have = 0;
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                out.write(buf, 0, n);
+                have += n;
+                downloadedBytes = baseOffset + have;
+            }
+        }
+        if (part.length() != expectedSize) {
+            throw new IOException("文件大小不对（" + part.length() + "/" + expectedSize + "）");
+        }
+        if (target.exists() && !target.delete()) throw new IOException("删除旧文件失败");
+        if (!part.renameTo(target)) throw new IOException("保存文件失败");
+        downloadedBytes = baseOffset + expectedSize;
     }
 
     private static void doDownload(Context ctx) {
@@ -272,7 +355,25 @@ public class LocalAsr {
         File audioFile = new File(audioPath);
         if (!audioFile.exists() || audioFile.length() == 0) throw new IOException("音频文件不存在");
         if (!isInstalled(ctx)) {
-            throw new IOException("本地转写模型还没下载，请到「设置 → 音频转写 → 本地转写」下载模型（约 228MB）");
+            if (!hasBundledModel(ctx)) {
+                throw new IOException("本地转写模型还没下载，请到「设置 → 音频转写 → 本地转写」下载模型（约 228MB）");
+            }
+            // 内置模型还没解压完（比如刚装好 App 就点了识别）：等它弄完，最多等 2 分钟
+            try {
+                startDownload(ctx);
+            } catch (Exception ignored) {
+            }
+            long deadline = System.currentTimeMillis() + 120_000L;
+            while (!isInstalled(ctx) && downloading && System.currentTimeMillis() < deadline) {
+                try {
+                    Thread.sleep(200);
+                } catch (InterruptedException ignored) {
+                    break;
+                }
+            }
+            if (!isInstalled(ctx)) {
+                throw new IOException("内置模型准备失败：" + (lastError.isEmpty() ? "请重试" : lastError));
+            }
         }
         ensureVad(ctx);
         File dir = modelDir(ctx);

@@ -9,3 +9,5 @@ tsconfig.tsbuildinfo
 android/build/
 android/assets/m/
 *.idsig
+android/bundled-model/
+android/assets/bili-asr/model/

@@ -190,6 +190,11 @@ public class MainActivity extends Activity {
         setContentView(root);
         instance = this;
         TaskNotifier.ensureChannel(this);
+        // 内置模型版：启动就在后台把包里的语音模型解压出来（普通版没带模型，什么都不做）
+        try {
+            LocalAsr.prepareBundled(this);
+        } catch (Throwable ignored) {
+        }
         if (Build.VERSION.SDK_INT >= 33
                 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFICATIONS);

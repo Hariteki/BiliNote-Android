@@ -6,6 +6,7 @@ import { holdKeepAlive, releaseKeepAlive } from '../local/keepAlive'
 
 interface LocalAsrStatus {
   installed: boolean
+  bundled?: boolean
   downloading: boolean
   downloadedBytes: number
   totalBytes: number
@@ -104,7 +105,9 @@ export default function LocalAsrPanel({ onInstalledChange }: LocalAsrPanelProps)
   }, [downloading])
 
   const installed = !!status?.installed
+  const bundled = !!status?.bundled
   const verifying = downloading && status?.stage === 'verifying'
+  const extracting = downloading && status?.stage === 'extracting'
   const percent = Math.max(0, Math.min(100, Number(status?.percent) || 0))
 
   return (
@@ -147,9 +150,11 @@ export default function LocalAsrPanel({ onInstalledChange }: LocalAsrPanelProps)
           <div className="helper-text">
             {verifying
               ? '下载完成，正在校验模型文件…'
-              : `正在下载本地模型 ${percent}%（${fmtMB(status.downloadedBytes)} / ${fmtMB(status.totalBytes)} MB）${
-                  status.source ? ` · 源：${status.source}` : ''
-                }`}
+              : extracting
+                ? `正在准备内置模型 ${percent}%（${fmtMB(status.downloadedBytes)} / ${fmtMB(status.totalBytes)} MB）`
+                : `正在下载本地模型 ${percent}%（${fmtMB(status.downloadedBytes)} / ${fmtMB(status.totalBytes)} MB）${
+                    status.source ? ` · 源：${status.source}` : ''
+                  }`}
           </div>
         </>
       )}
@@ -164,7 +169,7 @@ export default function LocalAsrPanel({ onInstalledChange }: LocalAsrPanelProps)
             onClick={handleDownload}
           >
             <Icon name="download" />
-            {status.error ? '重新下载本地模型' : `下载本地模型（约 ${status.sizeMB}MB）`}
+            {bundled ? '恢复内置模型' : status.error ? '重新下载本地模型' : `下载本地模型（约 ${status.sizeMB}MB）`}
           </button>
         </>
       )}
