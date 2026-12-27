@@ -147,13 +147,13 @@
   z-index: 1;
 }
 
+/* 当前所在的页面：高亮圆角矩形把图标和文字一起包住 */
 .nav-item.active {
-  color: var(--md-sys-color-on-surface);
+  color: var(--md-sys-color-on-secondary-container);
 }
 
-.nav-item.active .nav-indicator {
+.nav-item.active::before {
   background: var(--md-sys-color-secondary-container);
-  color: var(--md-sys-color-on-secondary-container);
 }
 
 .nav-badge {

@@ -136,7 +136,7 @@ public class KeepAliveService extends Service {
         if (t.length() > 30) t = t.substring(0, 30) + "…";
         String text = t.isEmpty() ? "后台处理中，点击返回" : "《" + t + "》正在后台处理，点击返回";
         String h = heading == null ? "" : heading.trim();
-        if (h.isEmpty()) h = "BiliNote 正在识别";
+        if (h.isEmpty()) h = "哔哩笔记正在识别";
 
         Intent intent = new Intent(this, MainActivity.class);
         intent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);

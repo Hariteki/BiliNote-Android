@@ -9,6 +9,7 @@ import android.content.ClipboardManager;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
@@ -65,7 +66,7 @@ import java.util.concurrent.TimeUnit;
 import javax.crypto.Cipher;
 
 /**
- * BiliNote 安卓独立版的主界面：
+ * 哔哩笔记安卓独立版的主界面：
  * - 界面：前端页面打包在 assets/m 里，用虚拟的 https 域名从本地读，不连任何远程前端/后端
  * - 功能：B 站解析下载、抽帧、云转写都用 Java 在手机上做；大模型请求走原生 HTTP 桥，直接发给用户自己配的服务
  * - 用户的 API Key 等设置存在 WebView 的本地存储里，属于应用私有数据
@@ -76,6 +77,8 @@ public class MainActivity extends Activity {
     private static final String LOCAL_HOST = "appassets.androidplatform.net";
     private static final String LOCAL_URL = "https://" + LOCAL_HOST + "/m/";
     private static final String UA_SUFFIX = " BiliNoteAndroid/2.0";
+    // 状态栏 / 底部手势条跟着网页主题走，颜色记下来下次启动直接沿用
+    private static final String UI_PREFS = "bilinote_ui";
     private static final int REQ_FILE_CHOOSER = 1001;
     private static final int REQ_NOTIFICATIONS = 1002;
     // 当前 App 是不是在前台：回到后台时每完成一个任务弹系统通知，前台不弹
@@ -117,6 +120,7 @@ public class MainActivity extends Activity {
 
     private WebView webView;
     private FrameLayout root;
+    private boolean darkTheme = false;
     private View errorView;
     private TextView errorText;
     private ValueCallback<Uri[]> filePathCallback;
@@ -146,13 +150,14 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        Window window = getWindow();
-        window.setStatusBarColor(Color.parseColor("#FAF8FF"));
-        int flags = window.getDecorView().getSystemUiVisibility();
-        window.getDecorView().setSystemUiVisibility(flags | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+        SharedPreferences uiPrefs = getSharedPreferences(UI_PREFS, MODE_PRIVATE);
+        darkTheme = uiPrefs.getBoolean("dark", false);
+        int statusColor = uiPrefs.getInt("status_color", Color.parseColor(darkTheme ? "#10131C" : "#FAF8FF"));
+        int navColor = uiPrefs.getInt("nav_color", Color.parseColor(darkTheme ? "#1C1F29" : "#ECEDFB"));
+        applySystemBars(statusColor, navColor, darkTheme);
 
         root = new FrameLayout(this);
-        root.setBackgroundColor(Color.parseColor("#FAF8FF"));
+        root.setBackgroundColor(statusColor);
 
         webView = new KeepAliveWebView(this);
         WebSettings settings = webView.getSettings();
@@ -215,6 +220,28 @@ public class MainActivity extends Activity {
         }
     }
 
+    /** 把状态栏和底部系统条的颜色、图标明暗一起设好，让它们和页面背景连成一片 */
+    private void applySystemBars(int statusColor, int navColor, boolean dark) {
+        Window window = getWindow();
+        window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
+        window.setStatusBarColor(statusColor);
+        window.setNavigationBarColor(navColor);
+        // 关掉系统自带的半透明遮罩，不然深色底部还会蒙一层灰
+        window.setStatusBarContrastEnforced(false);
+        window.setNavigationBarContrastEnforced(false);
+        int flags = window.getDecorView().getSystemUiVisibility();
+        flags |= View.SYSTEM_UI_FLAG_LAYOUT_STABLE;
+        if (dark) {
+            flags &= ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            flags &= ~View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        } else {
+            flags |= View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR;
+            flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+        }
+        window.getDecorView().setSystemUiVisibility(flags);
+        if (root != null) root.setBackgroundColor(statusColor);
+    }
+
     private int dp(int value) {
         return (int) TypedValue.applyDimension(
                 TypedValue.COMPLEX_UNIT_DIP, value, getResources().getDisplayMetrics());
@@ -225,20 +252,20 @@ public class MainActivity extends Activity {
         box.setOrientation(LinearLayout.VERTICAL);
         box.setGravity(Gravity.CENTER);
         box.setPadding(dp(24), dp(24), dp(24), dp(24));
-        box.setBackgroundColor(Color.parseColor("#FAF8FF"));
+        box.setBackgroundColor(Color.parseColor(darkTheme ? "#10131C" : "#FAF8FF"));
         box.setClickable(true);
 
         TextView title = new TextView(this);
         title.setText("页面加载失败");
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
-        title.setTextColor(Color.parseColor("#1B1B1F"));
+        title.setTextColor(Color.parseColor(darkTheme ? "#E0E2EF" : "#1B1B1F"));
         title.setGravity(Gravity.CENTER);
         box.addView(title);
 
         errorText = new TextView(this);
         errorText.setText("请点击重试重新加载应用界面。");
         errorText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        errorText.setTextColor(Color.parseColor("#5D5E66"));
+        errorText.setTextColor(Color.parseColor(darkTheme ? "#C3C6D6" : "#5D5E66"));
         errorText.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -809,7 +836,7 @@ public class MainActivity extends Activity {
         runOnUiThread(() -> {
             try {
                 ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-                if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("BiliNote", text));
+                if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("哔哩笔记", text));
             } catch (Exception ignored) {
             }
         });
@@ -842,7 +869,7 @@ public class MainActivity extends Activity {
 
     private static String sanitizeFileName(String name) {
         String cleaned = name == null ? "" : name.replaceAll("[\\\\/:*?\"<>|\\r\\n]", "_").trim();
-        if (cleaned.isEmpty()) cleaned = "bilinote_" + System.currentTimeMillis();
+        if (cleaned.isEmpty()) cleaned = "哔哩笔记_" + System.currentTimeMillis();
         return cleaned;
     }
 
@@ -854,7 +881,7 @@ public class MainActivity extends Activity {
             ContentValues values = new ContentValues();
             values.put(MediaStore.MediaColumns.DISPLAY_NAME, safeName);
             values.put(MediaStore.MediaColumns.MIME_TYPE, safeMime);
-            values.put(MediaStore.MediaColumns.RELATIVE_PATH, "Download/BiliNote");
+            values.put(MediaStore.MediaColumns.RELATIVE_PATH, "Download/哔哩笔记");
             values.put(MediaStore.MediaColumns.IS_PENDING, 1);
             Uri item = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
             if (item == null) return "insert_failed";
@@ -876,6 +903,25 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean isStandalone() {
             return true;
+        }
+
+        /** 网页切主题 / 换页面时调一下，把状态栏和底部系统条的颜色同步过来 */
+        @JavascriptInterface
+        public void setSystemBars(final String statusColorHex, final String navColorHex, final boolean dark) {
+            runOnUiThread(() -> {
+                try {
+                    int status = Color.parseColor(statusColorHex);
+                    int nav = Color.parseColor(navColorHex);
+                    darkTheme = dark;
+                    applySystemBars(status, nav, dark);
+                    getSharedPreferences(UI_PREFS, MODE_PRIVATE).edit()
+                            .putBoolean("dark", dark)
+                            .putInt("status_color", status)
+                            .putInt("nav_color", nav)
+                            .apply();
+                } catch (Exception ignored) {
+                }
+            });
         }
 
         @JavascriptInterface

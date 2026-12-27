@@ -22,7 +22,7 @@ export function isKeepAliveEnabled(): boolean {
 interface HoldInfo {
   /** 通知正文里的视频名（《标题》正在后台处理） */
   title: string
-  /** 通知标题行，空着就用默认的「BiliNote 正在识别」 */
+  /** 通知标题行，空着就用默认的「哔哩笔记正在识别」 */
   heading: string
 }
 

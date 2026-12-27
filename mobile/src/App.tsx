@@ -29,7 +29,7 @@ import AndroidTranscriberPage from './pages/settings/AndroidTranscriberPage'
 import GenerationSettingsPage from './pages/settings/GenerationSettingsPage'
 import KeepAliveSettingsPage from './pages/settings/KeepAliveSettingsPage'
 import { initKeepAlive } from './local/keepAlive'
-import { isAndroidMode } from './utils/android'
+import { isAndroidMode, syncSystemBars } from './utils/android'
 
 const mainRoutes = ['/', '/history', '/favorites', '/note', '/settings']
 
@@ -106,6 +106,7 @@ function useApplyTheme() {
       document.documentElement.dataset.theme = resolved
       const meta = document.querySelector('meta[name="theme-color"]')
       if (meta) meta.setAttribute('content', resolved === 'dark' ? '#10131c' : '#faf8ff')
+      syncSystemBars()
     }
     apply()
     if (mode === 'system' && window.matchMedia) {
@@ -135,6 +136,11 @@ function AppShell() {
   )
   const showNav = mainRoutes.includes(location.pathname)
 
+  // 页面有没有底栏会影响最底部手势条要匹配的颜色，路由一变就同步给安卓壳
+  useEffect(() => {
+    syncSystemBars(showNav)
+  }, [showNav, location.pathname])
+
   // 接上后台保活：收掉上次残留的服务，盯着排队变化
   useEffect(() => {
     initKeepAlive()
@@ -149,7 +155,7 @@ function AppShell() {
     return (
       <div className="app-frame">
         <div className="boot-screen">
-          <img src="/m/icon.svg" alt="BiliNote" />
+          <img src="/m/icon.svg" alt="哔哩笔记" />
           {backend.failed ? (
             <>
               <div className="empty-state-icon error">

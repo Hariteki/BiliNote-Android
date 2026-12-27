@@ -55,7 +55,7 @@ export function invoke<T = any>(action: string, args: Record<string, any> = {}):
   installCallback()
   const bridge = getNativeBridge()
   if (!bridge || typeof bridge.invokeAsync !== 'function') {
-    return Promise.reject(new Error('原生桥接未就绪，请在 BiliNote 安卓 App 内使用'))
+    return Promise.reject(new Error('原生桥接未就绪，请在哔哩笔记安卓 App 内使用'))
   }
   const id = `cb_${Date.now()}_${++seq}`
   return new Promise<T>((resolve, reject) => {

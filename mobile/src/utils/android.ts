@@ -43,6 +43,8 @@ export interface BiliNoteNativeBridge {
   getBiliLoginState?: () => string
   openBiliLogin?: () => boolean
   biliLogout?: () => boolean
+  /** 把状态栏、底部手势条的颜色同步成当前主题色（顶部传表面色，底部传底栏色） */
+  setSystemBars?: (statusColor: string, navColor: string, dark: boolean) => void
 }
 
 export function getNativeBridge(): BiliNoteNativeBridge | null {
@@ -126,4 +128,26 @@ export async function readClipboardText(): Promise<string> {
     /* 读不到就算了，下面返回空字符串 */
   }
   return ''
+}
+
+/**
+ * 把安卓状态栏、最底部手势条的颜色跟着当前主题（以及有没有底栏）同步过去，
+ * 免得页面是深色、系统条区域却露出一条白或黑。
+ */
+export function syncSystemBars(hasDock?: boolean) {
+  const bridge = getNativeBridge()
+  if (!bridge?.setSystemBars) return
+  try {
+    const root = document.documentElement
+    const dark = root.dataset.theme === 'dark'
+    const cs = getComputedStyle(root)
+    const surface =
+      cs.getPropertyValue('--md-sys-color-surface').trim() || (dark ? '#10131c' : '#faf8ff')
+    const container =
+      cs.getPropertyValue('--md-sys-color-surface-container').trim() || (dark ? '#1c1f29' : '#ecedfb')
+    const hasNavBar = hasDock ?? !!document.querySelector('.nav-bar')
+    bridge.setSystemBars(surface, hasNavBar ? container : surface, dark)
+  } catch {
+    /* 老版本壳没有这个方法就算了 */
+  }
 }

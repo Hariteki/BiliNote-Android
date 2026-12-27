@@ -1,5 +1,5 @@
 #!/bin/bash
-# 打 BiliNote 安卓独立版的 APK：前端页面和原生代码全打进包里，离线可用，不靠 Gradle
+# 打哔哩笔记安卓独立版的 APK：前端页面和原生代码全打进包里，离线可用，不靠 Gradle
 # 用法：./build.sh [--build-web] [--with-model]
 #   --build-web   先重新编译前端
 #   --with-model  把本地转写模型打进 APK（从 bundled-model/ 读，产物名带 -with-model）
@@ -95,8 +95,8 @@ if [ ! -f "$KS" ]; then
     -storepass android -keypass android \
     -dname "CN=BiliNote Debug, OU=Dev, O=BiliNote, L=Local, ST=Local, C=CN" >/dev/null 2>&1
 fi
-OUT_APK="$OUT/BiliNote-standalone.apk"
-if [ "$WITH_MODEL" = "1" ]; then OUT_APK="$OUT/BiliNote-standalone-with-model.apk"; fi
+OUT_APK="$OUT/哔哩笔记-standalone.apk"
+if [ "$WITH_MODEL" = "1" ]; then OUT_APK="$OUT/哔哩笔记-standalone-with-model.apk"; fi
 "$BT/apksigner" sign --ks "$KS" --ks-pass pass:android --key-pass pass:android \
   --out "$OUT_APK" "$OUT/app-unsigned.apk"
 "$BT/apksigner" verify --verbose "$OUT_APK" | head -5

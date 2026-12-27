@@ -106,7 +106,7 @@ export default function CreatePage() {
       return
     }
     if (!standalone) {
-      show('网页模式暂不支持本地生成，请使用 BiliNote 安卓客户端')
+      show('网页模式暂不支持本地生成，请使用哔哩笔记安卓客户端')
       return
     }
 
@@ -150,7 +150,7 @@ export default function CreatePage() {
   return (
     <div className="page">
       <TopAppBar
-        title="BiliNote"
+        title="哔哩笔记"
         actions={
           <>
             <button

@@ -100,7 +100,7 @@ export default function LocalAsrPanel({ onInstalledChange }: LocalAsrPanelProps)
   // 下载模型时也占住保活，锁屏也能接着下
   useEffect(() => {
     if (!downloading) return
-    holdKeepAlive('local-asr-download', '', 'BiliNote 正在下载语音模型')
+    holdKeepAlive('local-asr-download', '', '哔哩笔记正在下载语音模型')
     return () => releaseKeepAlive('local-asr-download')
   }, [downloading])
 

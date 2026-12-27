@@ -1,6 +1,6 @@
 {
-  "name": "BiliNote 移动版",
-  "short_name": "BiliNote",
+  "name": "哔哩笔记 移动版",
+  "short_name": "哔哩笔记",
   "description": "AI 视频笔记生成工具 · 移动端",
   "start_url": "./",
   "scope": "./",

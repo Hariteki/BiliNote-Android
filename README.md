@@ -1,12 +1,12 @@
 <p align="center">
-  <img src="mobile/public/icon.svg" width="112" height="112" alt="BiliNote" />
+  <img src="mobile/public/icon.svg" width="112" height="112" alt="哔哩笔记" />
 </p>
 
-<h1 align="center">BiliNote Android</h1>
+<h1 align="center">哔哩笔记</h1>
 
 **B 站视频转笔记** App：在手机上粘个 B 站视频链接，自动转成文字笔记，还带导图、原片截图、看图问答。
 
-当前版本：**v1.1.0**
+当前版本：**v1.1.1**
 
 <p align="center">
   <img src="docs/screenshots/home.jpg" width="42%" alt="首页：粘贴 B 站链接" />
@@ -27,8 +27,8 @@
 
 | 版本 | 大小 | 本地转写 |
 |---|---|---|
-| 标准版 `BiliNote-Android-v1.1.0.apk` | 约 16MB | 用之前在 App 里下载模型（约 228MB） |
-| 内置模型版 `BiliNote-Android-v1.1.0-with-model.apk` | 约 244MB | 模型已打包在里面，装好就能用 |
+| 标准版 `哔哩笔记-Android-v1.1.1.apk` | 约 16MB | 用之前在 App 里下载模型（约 228MB） |
+| 内置模型版 `哔哩笔记-Android-v1.1.1-with-model.apk` | 约 244MB | 模型已打包在里面，装好就能用 |
 
 两个包签名一样，互相覆盖安装不会丢笔记。
 
@@ -50,9 +50,9 @@ android/   安卓原生部分（Java，不用 Gradle，build.sh 直接打包）
 ```bash
 cd mobile && npm install
 cd ../android
-./build.sh --build-web     # 标准版 → build/BiliNote-standalone.apk
-./build.sh --with-model    # 内置模型版 → build/BiliNote-standalone-with-model.apk
-adb install -r build/BiliNote-standalone.apk   # 装到手机
+./build.sh --build-web     # 标准版 → build/哔哩笔记-standalone.apk
+./build.sh --with-model    # 内置模型版 → build/哔哩笔记-standalone-with-model.apk
+adb install -r build/哔哩笔记-standalone.apk   # 装到手机
 ```
 
 - `--with-model` 要先把 `model.int8.onnx` 和 `tokens.txt` 放到 `android/bundled-model/`（模型太大，仓库里没带）
@@ -60,7 +60,8 @@ adb install -r build/BiliNote-standalone.apk   # 装到手机
 
 ## 版本记录
 
-- `v1.1.0`（当前）：提示改成屏幕顶部的小胶囊（不挡按钮，出现收起都有动画）；点开长笔记立刻进正文页，没渲染好先显示占位页；修了生成页点「清空链接」红框不消失
+- `v1.1.1`（当前）：改名叫「哔哩笔记」（桌面应用名和界面里的 BiliNote 字样都换成中文）；状态栏、底部手势条的颜色跟着界面走，不再露出白边黑边；底栏选中高亮改成包住图标和文字的圆角矩形；导出的文件改存到「下载/哔哩笔记」
+- `v1.1.0`：提示改成屏幕顶部的小胶囊（不挡按钮，出现收起都有动画）；点开长笔记立刻进正文页，没渲染好先显示占位页；修了生成页点「清空链接」红框不消失
 - `v1.0.2`：本地转写、内置模型版 APK、后台保活、后台通知、排队续跑、纯画面识别、内置登录页、竖屏锁定；界面翻新（Material Design 3、收藏夹重做、实心卡片）
 - `v1.0.1`：换了粉色图标
 - `v1.0.0`：第一个版本

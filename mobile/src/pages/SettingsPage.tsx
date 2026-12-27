@@ -220,7 +220,7 @@ export default function SettingsPage() {
         </div>
 
         <div className="helper-text" style={{ textAlign: 'center', padding: '24px 0 8px' }}>
-          BiliNote {isAndroidMode ? 'Android' : 'Mobile'} v{__APP_VERSION__}
+          哔哩笔记 {isAndroidMode ? '安卓版' : '移动版'} v{__APP_VERSION__}
         </div>
       </div>
     </div>

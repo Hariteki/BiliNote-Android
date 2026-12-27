@@ -283,7 +283,7 @@ export default function MarkmapView({ value, title }: MarkmapViewProps) {
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>${title || 'BiliNote 思维导图'}</title>
+<title>${title || '哔哩笔记思维导图'}</title>
 <style>body{margin:0;font-family:sans-serif}#mindmap{display:block;width:100%;height:100vh}</style>
 <script src="https://cdn.jsdelivr.net/npm/d3@7"><\/script>
 <script src="https://cdn.jsdelivr.net/npm/markmap-view@0.18.13"><\/script>
@@ -357,7 +357,7 @@ export default function MarkmapView({ value, title }: MarkmapViewProps) {
           topicPositioning: 'fixed',
         },
       ]
-      const metadata = { creator: { name: 'BiliNote', version: '1.0.0' } }
+      const metadata = { creator: { name: '哔哩笔记', version: '1.0.0' } }
       const manifest = {
         'file-entries': { 'content.json': {}, 'metadata.json': {} },
       }

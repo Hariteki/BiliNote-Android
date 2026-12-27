@@ -269,9 +269,9 @@ export default function OnboardingPage() {
       <div className="page-scroll hide-scrollbar" style={{ paddingTop: 16 }}>
         <div className="form-stack" style={{ padding: '0 16px 32px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <img src="/m/icon.svg" alt="BiliNote" style={{ width: 40, height: 40, borderRadius: 12 }} />
+            <img src="/m/icon.svg" alt="哔哩笔记" style={{ width: 40, height: 40, borderRadius: 12 }} />
             <div>
-              <div className="md-title-large">欢迎使用 BiliNote</div>
+              <div className="md-title-large">欢迎使用哔哩笔记</div>
               <div className="helper-text">
                 第 {step}/4 步 · {stepTitle}
               </div>
