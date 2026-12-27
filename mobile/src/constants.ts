@@ -166,8 +166,8 @@ export function modelSupportsVision(modelName: string): boolean {
 }
 
 export const androidTranscriberOptions = [
-  { value: 'bcut', label: '必剪（云转写）' },
-  { value: 'local', label: '本地转写（离线）' },
+  { value: 'bcut', label: '必剪' },
+  { value: 'local', label: '本地转写' },
   { value: 'openai', label: 'OpenAI 语音转写' },
   { value: 'groq', label: 'Groq 语音转写' },
 ] as const

@@ -102,12 +102,8 @@ export default function LocalAsrPanel({ onInstalledChange }: LocalAsrPanelProps)
     <section className="form-card">
       <div className="form-card-title">
         <Icon name="phone_android" />
-        本地语音转写（离线）
+        本地语音转写
       </div>
-      <p className="helper-text" style={{ marginTop: 0 }}>
-        在手机 CPU 上跑 SenseVoice 小模型：不用联网、不用 API Key，骁龙 / 联发科都能用，支持中英日韩粤。
-        模型约 {status?.sizeMB || 228}MB，只需下载一次。
-      </p>
 
       {!status && (
         <div className="helper-text">正在检查本地模型…</div>
@@ -116,7 +112,7 @@ export default function LocalAsrPanel({ onInstalledChange }: LocalAsrPanelProps)
       {status && installed && (
         <>
           <div className="helper-text" style={{ color: 'var(--md-sys-color-primary)' }}>
-            <Icon name="check_circle" size={16} /> 模型已就绪，可离线转写
+            <Icon name="check_circle" size={16} /> 模型已就绪
           </div>
           <button
             type="button"
@@ -125,7 +121,7 @@ export default function LocalAsrPanel({ onInstalledChange }: LocalAsrPanelProps)
             onClick={handleDelete}
           >
             <Icon name="delete" />
-            删除本地模型（释放 {status.sizeMB}MB）
+            删除本地模型
           </button>
         </>
       )}
@@ -157,7 +153,6 @@ export default function LocalAsrPanel({ onInstalledChange }: LocalAsrPanelProps)
             <Icon name="download" />
             {status.error ? '重新下载本地模型' : `下载本地模型（约 ${status.sizeMB}MB）`}
           </button>
-          <div className="helper-text">下载过程中建议保持页面在前台、别锁屏。</div>
         </>
       )}
 
