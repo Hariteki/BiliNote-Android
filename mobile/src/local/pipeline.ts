@@ -6,6 +6,7 @@ import { loadLocalResult, saveLocalResult, deleteLocalResult } from './db'
 import { holdKeepAlive, releaseKeepAlive } from './keepAlive'
 import { invoke } from './native'
 import { summarizeNote } from './llm'
+import { isNegligibleTranscript } from './speechFilter'
 import {
   applyScreenshotMarkers,
   prependSourceLink,
@@ -334,7 +335,17 @@ async function runTask(taskId: string, payload: GenerateNotePayload) {
       }
     }
 
-    const hasTranscriptText = !!transcript && ((transcript.segments?.length || 0) > 0 || !!transcript.full_text)
+    let hasTranscriptText = !!transcript && ((transcript.segments?.length || 0) > 0 || !!transcript.full_text)
+    // 纯音乐/噪声可能被转写成一两个语气词（如 "Yeah."），这类不算有效语音，
+    // 否则会跳过纯画面兜底，只凭标题和一句语气词生成一篇空笔记
+    if (transcript && hasTranscriptText && isNegligibleTranscript(transcript, durationSec)) {
+      console.warn(
+        '[local] 转写内容过短，判断为没有说话内容，改为纯画面识别：',
+        transcript.full_text || transcript.segments,
+      )
+      transcript = undefined
+      hasTranscriptText = false
+    }
     if (!hasTranscriptText) {
       // 没有字幕、也没识别到语音（无声视频 / 纯音乐视频）：自动改成纯画面识别，视频还没下载就补下载
       if (!videoPath) {

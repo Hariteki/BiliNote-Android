@@ -71,7 +71,12 @@ public class MediaProc {
                 int size = extractor.readSampleData(buffer, 0);
                 if (size < 0) break;
                 long pts = extractor.getSampleTime();
-                if (pts < 0) break;
+                if (pts < 0) {
+                    // 有些视频（比如 ffmpeg 压出来的 AAC）开头带几帧编码预热帧，时间戳是负的；
+                    // 跳过这几帧接着读，不能直接当成“没有音轨数据”
+                    if (!extractor.advance()) break;
+                    continue;
+                }
                 info.offset = 0;
                 info.size = size;
                 info.presentationTimeUs = pts;
