@@ -3,6 +3,7 @@ import { ApiError } from '../api/errors'
 import type { GenerateNotePayload } from '../api/services'
 import { normalizeBiliInput } from './biliUrl'
 import { loadLocalResult, saveLocalResult, deleteLocalResult } from './db'
+import { holdKeepAlive, releaseKeepAlive } from './keepAlive'
 import { invoke } from './native'
 import { summarizeNote } from './llm'
 import {
@@ -138,6 +139,8 @@ function isNoAudioError(err: any): boolean {
 export function startTaskNow(taskId: string, payload: GenerateNotePayload) {
   cancelledTasks.delete(taskId)
   setStatus(taskId, 'PARSING')
+  // 任务开跑就占住后台保活
+  holdKeepAlive(taskId, '')
   void runTask(taskId, payload)
 }
 
@@ -194,6 +197,8 @@ async function runTask(taskId: string, payload: GenerateNotePayload) {
     await checkpoint(taskId)
     const info = fetched.info
     taskTitle = info.title || '未命名视频'
+    // 拿到标题了，刷新一下保活通知里的视频名
+    holdKeepAlive(taskId, taskTitle)
     const tags = [info.tname, info.desc ? info.desc.slice(0, 60) : ''].filter(Boolean)
 
     const audioMeta = {
@@ -413,6 +418,7 @@ async function runTask(taskId: string, payload: GenerateNotePayload) {
     notifyTaskFinished(taskId, taskTitle, false, failMessage)
   } finally {
     pausedTasks.delete(taskId)
+    releaseKeepAlive(taskId)
   }
 }
 

@@ -48,6 +48,11 @@ const androidMenuItems = [
     title: '音频转写',
     path: '/settings/transcriber',
   },
+  {
+    icon: 'battery_saver',
+    title: '后台保活',
+    path: '/settings/keepalive',
+  },
 ]
 
 const menuItems = isAndroidMode ? androidMenuItems : webMenuItems

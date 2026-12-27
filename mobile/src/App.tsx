@@ -27,6 +27,8 @@ import AndroidModelsPage from './pages/settings/AndroidModelsPage'
 import AndroidProviderFormPage from './pages/settings/AndroidProviderFormPage'
 import AndroidTranscriberPage from './pages/settings/AndroidTranscriberPage'
 import GenerationSettingsPage from './pages/settings/GenerationSettingsPage'
+import KeepAliveSettingsPage from './pages/settings/KeepAliveSettingsPage'
+import { initKeepAlive } from './local/keepAlive'
 import { isAndroidMode } from './utils/android'
 
 const mainRoutes = ['/', '/history', '/favorites', '/note', '/settings']
@@ -40,7 +42,12 @@ function parentRoute(pathname: string): string | null {
   if (p.startsWith('/settings/models/')) return '/settings/models'
   if (p === '/settings/download') return '/settings'
   if (p.startsWith('/settings/download/')) return '/settings/download'
-  if (p === '/settings/generation' || p === '/settings/transcriber' || p === '/settings/monitor') {
+  if (
+    p === '/settings/generation' ||
+    p === '/settings/transcriber' ||
+    p === '/settings/keepalive' ||
+    p === '/settings/monitor'
+  ) {
     return '/settings'
   }
   if (p === '/history' || p === '/favorites' || p === '/settings') return '/'
@@ -132,6 +139,11 @@ function AppShell() {
     document.documentElement.style.setProperty('--snackbar-offset', showNav ? '96px' : '16px')
   }, [showNav])
 
+  // 接上后台保活：收掉上次残留的服务，盯着排队变化
+  useEffect(() => {
+    initKeepAlive()
+  }, [])
+
   // 独立 App 第一次打开，要先做完设置（Key、能看图的模型、生成参数）才能用
   if (standalone && !setupOk && location.pathname !== '/onboarding') {
     return <Navigate to="/onboarding" replace />
@@ -191,6 +203,10 @@ function AppShell() {
             element={isAndroidMode ? <GenerationSettingsPage /> : <SettingsPage />}
           />
           <Route path="/settings/transcriber" element={isAndroidMode ? <AndroidTranscriberPage /> : <TranscriberPage />} />
+          <Route
+            path="/settings/keepalive"
+            element={isAndroidMode ? <KeepAliveSettingsPage /> : <SettingsPage />}
+          />
           <Route path="/settings/download" element={<DownloadSettingsPage />} />
           <Route path="/settings/download/:platform" element={<CookiePage />} />
           <Route path="/settings/monitor" element={<MonitorPage />} />

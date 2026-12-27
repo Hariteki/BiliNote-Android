@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import Icon from './Icon'
 import { useSnackbar } from './Snackbar'
 import { getNativeBridge, invoke } from '../local/native'
+import { holdKeepAlive, releaseKeepAlive } from '../local/keepAlive'
 
 interface LocalAsrStatus {
   installed: boolean
@@ -94,6 +95,14 @@ export default function LocalAsrPanel({ onInstalledChange }: LocalAsrPanelProps)
   }
 
   const downloading = !!status?.downloading
+
+  // 下载模型时也占住保活，锁屏也能接着下
+  useEffect(() => {
+    if (!downloading) return
+    holdKeepAlive('local-asr-download', '', 'BiliNote 正在下载语音模型')
+    return () => releaseKeepAlive('local-asr-download')
+  }, [downloading])
+
   const installed = !!status?.installed
   const verifying = downloading && status?.stage === 'verifying'
   const percent = Math.max(0, Math.min(100, Number(status?.percent) || 0))

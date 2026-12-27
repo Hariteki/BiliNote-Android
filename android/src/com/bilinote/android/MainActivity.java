@@ -81,10 +81,39 @@ public class MainActivity extends Activity {
     private static final int REQ_NOTIFICATIONS = 1002;
     // 当前 App 是不是在前台：回到后台时每完成一个任务弹系统通知，前台不弹
     private static volatile boolean appForeground = false;
+    // 当前界面实例：保活停了用它把网页暂停回去
+    private static volatile MainActivity instance = null;
 
     /** 给 TaskNotifier 用：App 现在是不是在前台 */
     public static boolean isAppForeground() {
         return appForeground;
+    }
+
+    /** 保活停了：还在后台就把网页暂停回去，省电 */
+    static void onKeepAliveStopped() {
+        final MainActivity act = instance;
+        if (act == null || appForeground) return;
+        act.runOnUiThread(() -> {
+            if (!appForeground && !KeepAliveService.isRunning() && act.webView != null) {
+                act.webView.onPause();
+            }
+        });
+    }
+
+    /**
+     * 保活期间，窗口被切到看不见也不告诉内核。
+     * 不然网页变 hidden 约 1 分钟会被内核冻结，计时器、保存结果全卡住，任务停在最后一步等回前台才继续。
+     */
+    private class KeepAliveWebView extends WebView {
+        KeepAliveWebView(Context context) {
+            super(context);
+        }
+
+        @Override
+        protected void onWindowVisibilityChanged(int visibility) {
+            if (visibility != View.VISIBLE && KeepAliveService.isRunning()) return;
+            super.onWindowVisibilityChanged(visibility);
+        }
     }
 
     private WebView webView;
@@ -126,7 +155,7 @@ public class MainActivity extends Activity {
         root = new FrameLayout(this);
         root.setBackgroundColor(Color.parseColor("#FAF8FF"));
 
-        webView = new WebView(this);
+        webView = new KeepAliveWebView(this);
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
@@ -159,6 +188,7 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         setContentView(root);
+        instance = this;
         TaskNotifier.ensureChannel(this);
         if (Build.VERSION.SDK_INT >= 33
                 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
@@ -449,11 +479,15 @@ public class MainActivity extends Activity {
     protected void onPause() {
         super.onPause();
         appForeground = false;
-        if (webView != null) webView.onPause();
+        // 保活时别暂停网页、也别让它知道窗口不见了（见 KeepAliveWebView），否则约 1 分钟被冻结，任务卡在最后一步
+        if (webView != null && !KeepAliveService.isRunning()) webView.onPause();
     }
 
     @Override
     protected void onDestroy() {
+        if (instance == this) instance = null;
+        // 界面没了网页也没了，保活一起停，别留孤儿通知
+        KeepAliveService.stop(this);
         executor.shutdownNow();
         if (webView != null) {
             webView.removeJavascriptInterface("BiliNoteAndroid");

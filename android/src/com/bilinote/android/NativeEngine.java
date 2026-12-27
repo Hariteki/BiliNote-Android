@@ -1,6 +1,11 @@
 package com.bilinote.android;
 
+import android.app.NotificationManager;
 import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.PowerManager;
+import android.provider.Settings;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -38,6 +43,15 @@ public class NativeEngine {
                 return LocalAsr.deleteModel(ctx).toString();
             case "notifyTaskFinished":
                 return actionNotifyTaskFinished(ctx, args);
+            case "keepAliveStart":
+                return actionKeepAliveStart(ctx, args);
+            case "keepAliveStop":
+                KeepAliveService.stop(ctx);
+                return "{\"running\":false}";
+            case "keepAliveStatus":
+                return actionKeepAliveStatus(ctx);
+            case "requestIgnoreBattery":
+                return actionRequestIgnoreBattery(ctx);
             case "extractScreenshot":
                 return actionExtractScreenshot(args);
             case "biliFavFolders":
@@ -174,6 +188,75 @@ public class NativeEngine {
         boolean shown = TaskNotifier.notifyFinished(ctx, taskId, title, success, message);
         JSONObject out = new JSONObject();
         out.put("shown", shown);
+        return out.toString();
+    }
+
+    private static String actionKeepAliveStart(Context ctx, JSONObject args) throws Exception {
+        String title = args.optString("title", "");
+        String heading = args.optString("heading", "");
+        // 拉不起来也不崩，返回 ok=false
+        boolean started = KeepAliveService.start(ctx, title, heading);
+        JSONObject out = new JSONObject();
+        out.put("ok", started);
+        out.put("running", KeepAliveService.isRunning());
+        return out.toString();
+    }
+
+    private static boolean isIgnoringBattery(Context ctx) {
+        try {
+            PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
+            return pm != null && pm.isIgnoringBatteryOptimizations(ctx.getPackageName());
+        } catch (Throwable e) {
+            return false;
+        }
+    }
+
+    private static boolean notificationsEnabled(Context ctx) {
+        try {
+            NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
+            return nm != null && nm.areNotificationsEnabled();
+        } catch (Throwable e) {
+            return true;
+        }
+    }
+
+    private static String actionKeepAliveStatus(Context ctx) throws Exception {
+        JSONObject out = new JSONObject();
+        out.put("running", KeepAliveService.isRunning());
+        out.put("batteryWhitelisted", isIgnoringBattery(ctx));
+        out.put("notifications", notificationsEnabled(ctx));
+        out.put("foreground", MainActivity.isAppForeground());
+        return out.toString();
+    }
+
+    private static String actionRequestIgnoreBattery(Context ctx) throws Exception {
+        JSONObject out = new JSONObject();
+        if (isIgnoringBattery(ctx)) {
+            out.put("whitelisted", true);
+            return out.toString();
+        }
+        boolean opened = false;
+        try {
+            // 系统弹窗：允许在后台运行吗
+            Intent ask = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                    Uri.parse("package:" + ctx.getPackageName()));
+            ask.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            ctx.startActivity(ask);
+            opened = true;
+        } catch (Throwable ignored) {
+        }
+        if (!opened) {
+            try {
+                // 没有这个弹窗就打开电池优化列表
+                Intent list = new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
+                list.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                ctx.startActivity(list);
+                opened = true;
+            } catch (Throwable ignored) {
+            }
+        }
+        out.put("whitelisted", false);
+        out.put("opened", opened);
         return out.toString();
     }
 
