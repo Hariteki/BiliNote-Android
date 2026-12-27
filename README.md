@@ -27,8 +27,8 @@
 
 | 版本 | 大小 | 本地转写 |
 |---|---|---|
-| 标准版 `哔哩笔记-Android-v1.1.1.apk` | 约 16MB | 用之前在 App 里下载模型（约 228MB） |
-| 内置模型版 `哔哩笔记-Android-v1.1.1-with-model.apk` | 约 244MB | 模型已打包在里面，装好就能用 |
+| 标准版 `bilibiji-android-v1.1.1.apk` | 约 16MB | 用之前在 App 里下载模型（约 228MB） |
+| 内置模型版 `bilibiji-android-v1.1.1-with-model.apk` | 约 244MB | 模型已打包在里面，装好就能用 |
 
 两个包签名一样，互相覆盖安装不会丢笔记。
 
