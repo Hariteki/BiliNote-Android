@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import NavigationBar from './components/NavigationBar'
 import RunningNotice from './components/RunningNotice'
@@ -133,7 +133,14 @@ function AppShell() {
   const setupOk = useAndroidStore(
     state => state.onboardingCompleted && !!getDefaultModelOption(),
   )
-  const showNav = mainRoutes.includes(location.pathname)
+  // 页面可以发 bilinote:nav-lock 事件把底部导航栏暂时收起来（比如收藏夹里的视频列表）
+  const [navLocked, setNavLocked] = useState(false)
+  useEffect(() => {
+    const onNavLock = (e: Event) => setNavLocked(!!(e as CustomEvent).detail)
+    window.addEventListener('bilinote:nav-lock', onNavLock)
+    return () => window.removeEventListener('bilinote:nav-lock', onNavLock)
+  }, [])
+  const showNav = mainRoutes.includes(location.pathname) && !navLocked
 
   useEffect(() => {
     document.documentElement.style.setProperty('--snackbar-offset', showNav ? '96px' : '16px')

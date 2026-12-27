@@ -8,6 +8,8 @@ interface TopAppBarProps {
   onBack?: () => void
   actions?: ReactNode
   scrolled?: boolean
+  /** 紧凑顶栏：只有 48 高，把纵向空间留给内容 */
+  compact?: boolean
 }
 
 export default function TopAppBar({
@@ -17,9 +19,10 @@ export default function TopAppBar({
   onBack,
   actions,
   scrolled,
+  compact,
 }: TopAppBarProps) {
   return (
-    <header className={`top-app-bar${scrolled ? ' scrolled' : ''}`}>
+    <header className={`top-app-bar${scrolled ? ' scrolled' : ''}${compact ? ' compact' : ''}`}>
       <div className={`top-app-bar-row${leading === 'none' ? '' : ' has-leading'}`}>
         {leading === 'back' && (
           <button type="button" className="icon-btn" aria-label="返回" onClick={onBack}>

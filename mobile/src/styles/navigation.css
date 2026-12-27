@@ -54,6 +54,27 @@
   flex-shrink: 0;
 }
 
+/* 紧凑顶栏：只有 48 高，把纵向空间留给内容 */
+.top-app-bar.compact .top-app-bar-row {
+  height: 48px;
+}
+
+.top-app-bar.compact .top-app-bar-title {
+  font: 500 18px/24px var(--md-ref-typeface-brand);
+  letter-spacing: 0;
+  padding-left: 8px;
+}
+
+.top-app-bar.compact .top-app-bar-row.has-leading .top-app-bar-title {
+  padding-left: 0;
+}
+
+.top-app-bar.compact .top-app-bar-subtitle {
+  font: var(--md-sys-typescale-body-small);
+  line-height: 14px;
+  margin-top: 0;
+}
+
 /* ============================================================
    底部的主导航栏
    ============================================================ */

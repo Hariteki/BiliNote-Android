@@ -1557,3 +1557,185 @@
   color: var(--md-state-disabled-content);
   border-color: var(--md-state-disabled-container);
 }
+
+/* ============================================================
+   收藏夹页
+   ============================================================ */
+
+/* 紧凑列表：缩略图小一号、只留标题和一行信息，一屏能多放好几条 */
+.fav-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 4px 12px 0;
+}
+
+.fav-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px;
+  border-radius: var(--md-sys-shape-corner-medium);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  background: var(--md-sys-color-surface);
+  text-align: left;
+  color: var(--md-sys-color-on-surface);
+  transition: background var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-standard);
+}
+
+.fav-row:active {
+  background: var(--md-state-pressed);
+}
+
+.fav-row.selected {
+  background: var(--md-sys-color-secondary-container);
+  border-color: transparent;
+  color: var(--md-sys-color-on-secondary-container);
+}
+
+.fav-thumb {
+  width: 64px;
+  height: 40px;
+  border-radius: 8px;
+  overflow: hidden;
+  flex-shrink: 0;
+  background: var(--md-sys-color-surface-container-high);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.fav-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.fav-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.fav-title {
+  font: var(--md-sys-typescale-body-medium);
+  font-weight: 500;
+  line-height: 19px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.fav-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font: var(--md-sys-typescale-label-small);
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.fav-row.selected .fav-meta {
+  color: inherit;
+  opacity: 0.85;
+}
+
+.fav-upper {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.fav-check {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.fav-row.selected .fav-check {
+  color: inherit;
+}
+
+.fav-row .badge {
+  height: 18px;
+  padding: 0 6px;
+}
+
+/* 勾选后才从右下角浮出来的「加入识别队列」胶囊按钮，平时不占地方 */
+.fav-fab {
+  position: absolute;
+  right: 16px;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  z-index: 12;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 52px;
+  padding: 0 20px 0 16px;
+  border-radius: var(--md-sys-shape-corner-full);
+  background: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+  font: var(--md-sys-typescale-label-large);
+  box-shadow: var(--md-elevation-shadow-3);
+  transition: transform var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-standard);
+}
+
+.fav-fab:active {
+  transform: scale(0.96);
+}
+
+.fav-fab:disabled {
+  opacity: 0.72;
+}
+
+/* 点搜索图标后顶栏直接变成输入框，不额外占一行 */
+.fav-search-input {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  margin-right: 6px;
+  padding: 0 4px 0 12px;
+  border-radius: var(--md-sys-shape-corner-full);
+  background: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.fav-search-input > .material-symbols-outlined {
+  font-size: 20px;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+.fav-search-input input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--md-sys-color-on-surface);
+  font: var(--md-sys-typescale-body-medium);
+  padding: 0;
+}
+
+.fav-search-input input::placeholder {
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.fav-search-input input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  display: none;
+}

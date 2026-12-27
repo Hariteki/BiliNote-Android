@@ -4,6 +4,7 @@ import TopAppBar from '../components/TopAppBar'
 import Icon from '../components/Icon'
 import EmptyState from '../components/EmptyState'
 import FilterChip from '../components/FilterChip'
+import BottomSheet from '../components/BottomSheet'
 import { useSnackbar } from '../components/Snackbar'
 import { errorMessage } from '../api/client'
 import type { GenerateNotePayload } from '../api/services'
@@ -17,7 +18,6 @@ import { useTaskStore } from '../store/taskStore'
 import { createPendingTask } from '../local/pipeline'
 import { useQueueStore } from '../local/queueStore'
 import { invoke } from '../local/native'
-import { formatDateTime } from '../constants'
 
 interface FavFolder {
   id: number
@@ -74,6 +74,9 @@ export default function FavoritesPage() {
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<'all' | 'unprocessed'>('all')
   const [adding, setAdding] = useState(false)
+  // 搜索框直接换掉顶栏，不额外占一行；批量操作收进底部弹层
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
 
   const loadFolders = useCallback(async () => {
     setLoading(true)
@@ -143,30 +146,57 @@ export default function FavoritesPage() {
     }
   }, [])
 
+  const closeFolder = useCallback(() => {
+    setActiveFolder(null)
+    setVideos([])
+    setSelected(new Set())
+    setSearchOpen(false)
+    setQuery('')
+    setFilter('all')
+    setMenuOpen(false)
+  }, [])
+
   const openFolder = (folder: FavFolder) => {
     setActiveFolder(folder)
     setVideos([])
     setSelected(new Set())
+    setSearchOpen(false)
     setQuery('')
     setFilter('all')
+    setMenuOpen(false)
     setVideoError('')
     setHasMore(false)
     void loadFolderVideos(folder, 1)
   }
 
-  // 在收藏夹里按返回键，先回到收藏夹列表（由 App 统一处理返回）
+  // 进到某个收藏夹里就把底部导航栏收起来，空间全留给视频列表
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent('bilinote:nav-lock', { detail: !!activeFolder }))
+    return () => {
+      window.dispatchEvent(new CustomEvent('bilinote:nav-lock', { detail: false }))
+    }
+  }, [activeFolder])
+
+  // 手机返回键：先关弹层 / 搜索，再回收藏夹列表（由 App 统一处理返回）
   useEffect(() => {
     if (!activeFolder) return
     ;(window as any).__bilinoteOverlayBack = () => {
-      setActiveFolder(null)
-      setVideos([])
+      if (menuOpen) {
+        setMenuOpen(false)
+        return true
+      }
+      if (searchOpen) {
+        setSearchOpen(false)
+        setQuery('')
+        return true
+      }
+      closeFolder()
       return true
     }
     return () => {
       delete (window as any).__bilinoteOverlayBack
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeFolder])
+  }, [activeFolder, menuOpen, searchOpen, closeFolder])
 
   /** 在队列里、正在识别、已完成的都算处理过，别重复加 */
   const processedBvids = useMemo(() => {
@@ -217,10 +247,7 @@ export default function FavoritesPage() {
 
   const handleAddToQueue = async () => {
     if (adding) return
-    if (selected.size === 0) {
-      show('请先选择视频')
-      return
-    }
+    if (selected.size === 0) return
     if (selected.size > MAX_BATCH) {
       show(`一次最多加入 ${MAX_BATCH} 个视频，请减少勾选数量`)
       return
@@ -286,7 +313,11 @@ export default function FavoritesPage() {
 
   const renderFolderList = () => (
     <>
-      <TopAppBar title="收藏夹" />
+      <TopAppBar
+        compact
+        title="收藏夹"
+        subtitle={loggedIn ? `${uname ? `${uname} · ` : ''}共 ${folders.length} 个` : undefined}
+      />
       <div className="page-scroll hide-scrollbar">
         {loading ? (
           <div className="note-loading">
@@ -315,11 +346,8 @@ export default function FavoritesPage() {
           />
         ) : (
           <>
-            <div className="helper-text" style={{ padding: '16px 16px 8px' }}>
-              {uname ? `${uname} · ` : ''}共 {folders.length} 个
-            </div>
             {error && (
-              <div style={{ padding: '0 16px 8px' }}>
+              <div style={{ padding: '8px 12px 0' }}>
                 <div className="banner error">
                   <Icon name="error" />
                   <div className="banner-body">{error}</div>
@@ -329,40 +357,32 @@ export default function FavoritesPage() {
             {folders.length === 0 ? (
               <EmptyState icon="folder_off" title="没有读取到收藏夹" />
             ) : (
-              <div className="history-list">
+              <div className="fav-list" style={{ paddingTop: 8 }}>
                 {folders.map(folder => (
                   <button
                     key={folder.id}
                     type="button"
-                    className="task-card no-actions"
+                    className="fav-row"
                     onClick={() => openFolder(folder)}
                   >
-                    <div className="task-card-main">
-                      <div className="task-thumb">
-                        {folder.cover ? (
-                          <img src={folder.cover} alt="" referrerPolicy="no-referrer" />
-                        ) : (
-                          <Icon name="folder" />
-                        )}
-                      </div>
-                      <div className="task-body">
-                        <div className="task-title">
-                          {folder.title}
-                          {folder.isDefault && (
-                            <span className="badge secondary" style={{ marginLeft: 6 }}>
-                              默认
-                            </span>
-                          )}
-                        </div>
-                        <div className="task-meta">
-                          <span className="badge outline">{folder.media_count} 个视频</span>
-                        </div>
-                        {folder.intro && <div className="task-time">{folder.intro}</div>}
-                      </div>
-                      <span className="list-trailing">
-                        <Icon name="chevron_right" />
-                      </span>
+                    <div className="fav-thumb">
+                      {folder.cover ? (
+                        <img src={folder.cover} alt="" referrerPolicy="no-referrer" />
+                      ) : (
+                        <Icon name="folder" />
+                      )}
                     </div>
+                    <div className="fav-info">
+                      <div className="fav-title">{folder.title}</div>
+                      <div className="fav-meta">
+                        <span>{folder.media_count} 个视频</span>
+                        {folder.isDefault && <span className="badge secondary">默认</span>}
+                        {folder.intro && <span className="fav-upper">· {folder.intro}</span>}
+                      </div>
+                    </div>
+                    <span className="fav-check">
+                      <Icon name="chevron_right" />
+                    </span>
                   </button>
                 ))}
               </div>
@@ -378,67 +398,94 @@ export default function FavoritesPage() {
   }
 
   const folder = activeFolder
-  return (
-    <div className="page">
-      <TopAppBar
-        leading="back"
-        title={folder.title}
-        onBack={() => {
-          setActiveFolder(null)
-          setVideos([])
-        }}
-      />
-      <div className="history-search">
-        <div className="search-bar">
-          <Icon name="search" />
-          <input
-            type="search"
-            placeholder="筛选视频标题"
-            value={query}
-            onChange={e => setQuery(e.target.value)}
-            aria-label="筛选收藏夹视频标题"
-          />
-          {query && (
-            <button type="button" className="icon-btn sm" aria-label="清空筛选" onClick={() => setQuery('')}>
-              <Icon name="close" />
-            </button>
-          )}
-        </div>
-      </div>
-      <div className="history-filters">
-        <div className="chip-row">
-          <FilterChip label="全部" selected={filter === 'all'} onClick={() => setFilter('all')} />
-          <FilterChip
-            label="未处理"
-            selected={filter === 'unprocessed'}
-            onClick={() => setFilter('unprocessed')}
-          />
-        </div>
-      </div>
-      <div
-        className="row-between"
-        style={{ padding: '0 16px 12px', gap: 8, flexWrap: 'wrap' }}
-      >
-        <span className="helper-text">
-          已加载 {videos.length}{folder.media_count ? `/${folder.media_count}` : ''} · 已选{' '}
-          {selected.size}
-        </span>
-        <div style={{ display: 'flex', gap: 8 }}>
-          <button type="button" className="btn btn-tonal btn-sm" onClick={selectAll}>
-            全选
-          </button>
-          <button type="button" className="btn btn-tonal btn-sm" onClick={invertSelect}>
-            反选
-          </button>
-          <button type="button" className="btn btn-outlined btn-sm" onClick={clearSelect}>
-            清空
-          </button>
-        </div>
-      </div>
+  const emptyTitle =
+    videos.length === 0
+      ? '这个收藏夹没有视频'
+      : query.trim()
+        ? '没有匹配的视频'
+        : filter === 'unprocessed'
+          ? '没有未处理的视频'
+          : '没有匹配的视频'
 
-      <div className="page-scroll hide-scrollbar" style={{ paddingBottom: 96 }}>
+  return (
+    <div className="page fav-page">
+      {searchOpen ? (
+        <header className="top-app-bar compact">
+          <div className="top-app-bar-row">
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label="关闭搜索"
+              onClick={() => {
+                setSearchOpen(false)
+                setQuery('')
+              }}
+            >
+              <Icon name="arrow_back" />
+            </button>
+            <div className="fav-search-input">
+              <Icon name="search" />
+              <input
+                type="search"
+                placeholder="筛选视频标题"
+                value={query}
+                autoFocus
+                onChange={e => setQuery(e.target.value)}
+                aria-label="筛选收藏夹视频标题"
+              />
+              {query && (
+                <button
+                  type="button"
+                  className="icon-btn sm"
+                  aria-label="清空筛选"
+                  onClick={() => setQuery('')}
+                >
+                  <Icon name="close" />
+                </button>
+              )}
+            </div>
+          </div>
+        </header>
+      ) : (
+        <TopAppBar
+          compact
+          leading="back"
+          title={folder.title}
+          onBack={closeFolder}
+          actions={
+            <>
+              <FilterChip
+                label="未处理"
+                selected={filter === 'unprocessed'}
+                onClick={() => setFilter(f => (f === 'unprocessed' ? 'all' : 'unprocessed'))}
+              />
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label="筛选视频标题"
+                onClick={() => setSearchOpen(true)}
+              >
+                <Icon name="search" />
+              </button>
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label="批量选择"
+                onClick={() => setMenuOpen(true)}
+              >
+                <Icon name="more_vert" />
+              </button>
+            </>
+          }
+        />
+      )}
+
+      <div
+        className="page-scroll hide-scrollbar"
+        style={{ paddingBottom: selected.size > 0 ? 88 : 16 }}
+      >
         {videoError && (
-          <div style={{ padding: '0 16px 8px' }}>
+          <div style={{ padding: '8px 12px 0' }}>
             <div className="banner error">
               <Icon name="error" />
               <div className="banner-body">{videoError}</div>
@@ -451,12 +498,9 @@ export default function FavoritesPage() {
             <div className="note-loading-desc">正在读取收藏夹内容…</div>
           </div>
         ) : filteredVideos.length === 0 ? (
-          <EmptyState
-            icon="video_library"
-            title={videos.length === 0 ? '这个收藏夹没有视频' : '没有匹配的视频'}
-          />
+          <EmptyState icon="video_library" title={emptyTitle} />
         ) : (
-          <div className="history-list">
+          <div className="fav-list">
             {filteredVideos.map(v => {
               const isSel = selected.has(v.bvid)
               const processed = processedBvids.has(v.bvid.toLowerCase())
@@ -464,76 +508,98 @@ export default function FavoritesPage() {
                 <button
                   key={v.bvid}
                   type="button"
-                  className={`task-card no-actions${isSel ? ' selected' : ''}`}
+                  className={`fav-row${isSel ? ' selected' : ''}`}
                   onClick={() => toggleSelect(v.bvid)}
                 >
-                  <div className="task-card-main">
-                    <div className="task-thumb">
-                      {v.cover ? (
-                        <img src={v.cover} alt="" referrerPolicy="no-referrer" />
-                      ) : (
-                        <Icon name="movie" />
-                      )}
-                    </div>
-                    <div className="task-body">
-                      <div className="task-title">{v.title}</div>
-                      <div className="task-meta">
-                        <span className="badge outline">{formatDuration(v.duration)}</span>
-                        {v.upper && <span className="badge secondary">{v.upper}</span>}
-                        {processed && <span className="badge tertiary">已处理</span>}
-                      </div>
-                      <div className="task-time">{v.bvid}</div>
-                    </div>
-                    <span className="list-trailing">
-                      <Icon name={isSel ? 'check_box' : 'check_box_outline_blank'} filled={isSel} />
-                    </span>
+                  <div className="fav-thumb">
+                    {v.cover ? (
+                      <img src={v.cover} alt="" referrerPolicy="no-referrer" />
+                    ) : (
+                      <Icon name="movie" />
+                    )}
                   </div>
+                  <div className="fav-info">
+                    <div className="fav-title">{v.title}</div>
+                    <div className="fav-meta">
+                      <span>{formatDuration(v.duration)}</span>
+                      {v.upper && <span className="fav-upper">· {v.upper}</span>}
+                      {processed && <span className="badge tertiary">已处理</span>}
+                    </div>
+                  </div>
+                  <span className="fav-check">
+                    <Icon name={isSel ? 'check_box' : 'check_box_outline_blank'} filled={isSel} />
+                  </span>
                 </button>
               )
             })}
           </div>
         )}
         {hasMore && (
-          <div style={{ padding: '12px 16px 24px', textAlign: 'center' }}>
+          <div style={{ padding: '8px 12px 16px', textAlign: 'center' }}>
             <button
               type="button"
-              className="btn btn-tonal"
+              className="btn btn-tonal btn-sm"
               disabled={loadingMore}
               onClick={() => loadFolderVideos(folder, page + 1)}
             >
               {loadingMore ? <span className="circular-progress small" /> : <Icon name="expand_more" />}
-              {loadingMore ? '加载中…' : '加载更多'}
+              {loadingMore
+                ? '加载中…'
+                : `加载更多（${videos.length}${folder.media_count ? `/${folder.media_count}` : ''}）`}
             </button>
           </div>
         )}
       </div>
 
-      <div
-        style={{
-          position: 'absolute',
-          left: 0,
-          right: 0,
-          bottom: 0,
-          padding: '10px 16px calc(12px + env(safe-area-inset-bottom))',
-          background: 'var(--md-sys-color-surface-container)',
-          borderTop: '1px solid var(--md-sys-color-outline-variant)',
-          zIndex: 20,
-        }}
-      >
-        <button
-          type="button"
-          className="btn btn-filled btn-block"
-          disabled={adding || selected.size === 0}
-          onClick={handleAddToQueue}
-        >
+      {selected.size > 0 && (
+        <button type="button" className="fav-fab" disabled={adding} onClick={handleAddToQueue}>
           {adding ? (
             <span className="circular-progress small on-primary" />
           ) : (
-            <Icon name="playlist_add" />
+            <Icon name="playlist_add" filled />
           )}
-          {adding ? '正在加入…' : `加入识别队列 ${selected.size}`}
+          <span>{adding ? '正在加入…' : `加入识别队列 ${selected.size}`}</span>
         </button>
-      </div>
+      )}
+
+      <BottomSheet open={menuOpen} title="批量选择" onClose={() => setMenuOpen(false)}>
+        <button
+          type="button"
+          className="sheet-option"
+          disabled={filteredVideos.length === 0}
+          onClick={() => {
+            selectAll()
+            setMenuOpen(false)
+          }}
+        >
+          <Icon name="select_all" />
+          <span>全选（当前 {filteredVideos.length} 个）</span>
+        </button>
+        <button
+          type="button"
+          className="sheet-option"
+          disabled={filteredVideos.length === 0}
+          onClick={() => {
+            invertSelect()
+            setMenuOpen(false)
+          }}
+        >
+          <Icon name="swap_horiz" />
+          <span>反选</span>
+        </button>
+        <button
+          type="button"
+          className="sheet-option"
+          disabled={selected.size === 0}
+          onClick={() => {
+            clearSelect()
+            setMenuOpen(false)
+          }}
+        >
+          <Icon name="deselect" />
+          <span>清空选择</span>
+        </button>
+      </BottomSheet>
     </div>
   )
 }
