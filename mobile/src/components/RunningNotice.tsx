@@ -1,7 +1,7 @@
 import { useTaskStore } from '../store/taskStore'
 import { isStandaloneApp } from '../local/native'
 
-const RUNNING_STATUSES = ['PARSING', 'DOWNLOADING', 'TRANSCRIBING', 'SUMMARIZING', 'SAVING']
+export const RUNNING_STATUSES = ['PARSING', 'DOWNLOADING', 'TRANSCRIBING', 'SUMMARIZING', 'SAVING']
 
 /** 有任务在识别时，屏幕顶部挂一个浅红色小条，提醒用户别把后台关掉 */
 export default function RunningNotice() {

@@ -70,7 +70,11 @@ export async function saveBlob(blob: Blob, filename: string): Promise<'native' |
   if (bridge?.saveBase64File) {
     try {
       const base64 = await blobToBase64(blob)
-      bridge.saveBase64File(filename, blob.type || 'application/octet-stream', base64)
+      const result = bridge.saveBase64File(filename, blob.type || 'application/octet-stream', base64)
+      /* 原生保存失败会返回 error:xxx / insert_failed / open_failed，这时别当成成功 */
+      if (typeof result === 'string' && !result.startsWith('ok')) {
+        throw new Error(result || '保存失败')
+      }
       return 'native'
     } catch {
       /* App 里没存成，就退回去用普通下载 */

@@ -504,17 +504,6 @@ export default function FavoritesPage() {
     setLiveMsg(msg)
   }, [folder, effectiveSelected.size, outOfViewCount])
 
-  // 选择条出现时把 Snackbar 抬高，别压住操作条 / 底部 dock 里被挡住
-  useEffect(() => {
-    if (!barVisible) return
-    const root = document.documentElement
-    const prev = root.style.getPropertyValue('--snackbar-offset')
-    root.style.setProperty('--snackbar-offset', '168px')
-    return () => {
-      root.style.setProperty('--snackbar-offset', prev || '96px')
-    }
-  }, [barVisible])
-
   // 选择条消失后把焦点还给返回按钮（键盘 / 读屏用户不丢位置）
   const prevBarRef = useRef(false)
   useEffect(() => {

@@ -41,7 +41,6 @@ import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import org.json.JSONObject;
 
@@ -806,10 +805,6 @@ public class MainActivity extends Activity {
         return "";
     }
 
-    private void toast(final String message) {
-        runOnUiThread(() -> Toast.makeText(MainActivity.this, message, Toast.LENGTH_SHORT).show());
-    }
-
     private void copyToClipboard(final String text) {
         runOnUiThread(() -> {
             try {
@@ -871,10 +866,8 @@ public class MainActivity extends Activity {
             values.clear();
             values.put(MediaStore.MediaColumns.IS_PENDING, 0);
             getContentResolver().update(item, values, null, null);
-            toast("已保存到 下载/BiliNote/" + safeName);
             return "ok:" + item;
         } catch (Exception e) {
-            toast("保存失败：" + e.getMessage());
             return "error:" + e.getMessage();
         }
     }

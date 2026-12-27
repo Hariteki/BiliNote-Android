@@ -14,6 +14,7 @@ import { ConfirmDialog } from '../components/Dialog'
 import { useSnackbar } from '../components/Snackbar'
 import { errorMessage } from '../api/client'
 import { useTaskStore } from '../store/taskStore'
+import { useNoteSelection } from '../store/noteSelectionStore'
 import { useQueueStore } from '../local/queueStore'
 import {
   applyAndroidPayload,
@@ -135,7 +136,7 @@ export default function HistoryPage() {
   const navigate = useNavigate()
   const { show } = useSnackbar()
   const tasks = useTaskStore(state => state.tasks)
-  const setCurrentTask = useTaskStore(state => state.setCurrentTask)
+  const selectTask = useNoteSelection(state => state.selectTask)
   const removeTask = useTaskStore(state => state.removeTask)
   const updateTaskContent = useTaskStore(state => state.updateTaskContent)
 
@@ -242,7 +243,7 @@ export default function HistoryPage() {
   }, [tasks, query, statusFilter])
 
   const handleSelect = (taskId: string) => {
-    setCurrentTask(taskId)
+    selectTask(taskId)
     navigate('/note')
   }
 

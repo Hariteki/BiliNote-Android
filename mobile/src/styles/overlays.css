@@ -31,14 +31,34 @@
   }
 }
 
-@keyframes md-snack-in {
-  from {
+/* 顶部提示胶囊：从上方落下，回弹一下再停稳 */
+@keyframes md-pill-in {
+  0% {
     opacity: 0;
-    transform: translate(-50%, 12px);
+    transform: translate(-50%, -28px) scale(0.8);
+  }
+  55% {
+    opacity: 1;
+    transform: translate(-50%, 4px) scale(1.04);
+  }
+  80% {
+    transform: translate(-50%, -1px) scale(0.99);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+/* 退场：往上轻轻收走 */
+@keyframes md-pill-out {
+  from {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
   }
   to {
-    opacity: 1;
-    transform: translate(-50%, 0);
+    opacity: 0;
+    transform: translate(-50%, -18px) scale(0.9);
   }
 }
 
@@ -243,49 +263,66 @@
 }
 
 /* ============================================================
-   屏幕底部的短提示条
+   顶部的短提示小胶囊（和「识别中」提示条同一款，不挡下面的按钮）
    ============================================================ */
 
 .snackbar {
   position: fixed;
+  top: calc(var(--safe-top) + 16px);
   left: 50%;
-  bottom: calc(var(--snackbar-offset, 96px) + var(--safe-bottom));
   transform: translateX(-50%);
-  width: calc(100% - 32px);
-  max-width: 440px;
   z-index: 2000;
   display: flex;
   align-items: center;
-  gap: 12px;
-  min-height: 48px;
-  padding: 12px 16px;
-  border-radius: var(--md-sys-shape-corner-extra-small);
+  justify-content: center;
+  gap: 6px;
+  width: max-content;
+  max-width: min(calc(100% - 28px), 440px);
+  min-height: 34px;
+  padding: 8px 16px;
+  border-radius: var(--md-sys-shape-corner-full);
   background: var(--md-snackbar-bg);
   color: var(--md-snackbar-fg);
-  box-shadow: var(--md-elevation-shadow-3);
-  font: var(--md-sys-typescale-body-medium);
-  animation: md-snack-in var(--md-sys-motion-duration-medium2) var(--md-sys-motion-easing-emphasized);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22), 0 1px 3px rgba(0, 0, 0, 0.16);
+  font: var(--md-sys-typescale-label-large);
+  letter-spacing: 0.2px;
+  text-align: center;
+  animation: md-pill-in 440ms var(--md-sys-motion-easing-emphasized) both;
+  will-change: transform, opacity;
+  pointer-events: none;
+}
+
+/* 到点收起时先播退场动画（时长和 Snackbar.tsx 里的 EXIT_MS 对齐） */
+.snackbar.snackbar-exit {
+  animation: md-pill-out 180ms var(--md-sys-motion-easing-emphasized-accelerate) forwards;
+  pointer-events: none;
+}
+
+/* 识别提示条也在顶部时往下让一格，两条不打架 */
+.snackbar.below-notice {
+  top: calc(var(--safe-top) + 16px + 32px + 8px);
 }
 
 .snackbar .snackbar-message {
-  flex: 1;
   min-width: 0;
-  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
 .snackbar .snackbar-action {
   position: relative;
+  flex-shrink: 0;
   color: var(--md-snackbar-action);
   font: var(--md-sys-typescale-label-large);
-  padding: 6px 8px;
-  border-radius: 4px;
-  flex-shrink: 0;
+  padding: 4px 8px;
+  margin-right: -8px;
+  border-radius: var(--md-sys-shape-corner-full);
+  pointer-events: auto;
 }
 
 .snackbar .snackbar-action::before {
   content: '';
   position: absolute;
-  inset: -8px -6px;
+  inset: -14px -8px;
 }
 
 /* ============================================================

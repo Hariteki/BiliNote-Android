@@ -14,6 +14,7 @@ import { applyAndroidPayload, stripSecrets } from './androidStore'
 import { useQueueStore } from '../local/queueStore'
 import { clearTaskLocal, createPendingTask } from '../local/pipeline'
 import { isStandaloneApp } from '../local/native'
+import { useNoteSelection } from './noteSelectionStore'
 
 const emptyTranscript = (): Transcript => ({
   full_text: '',
@@ -68,7 +69,6 @@ export type HistorySyncStatus = 'idle' | 'ok' | 'error'
 
 interface TaskStore {
   tasks: Task[]
-  currentTaskId: string | null
   hydrated: boolean
   syncStatus: HistorySyncStatus
   /** 点底栏「新建」时会加一，创建页看到它变了就清空表单 */
@@ -89,8 +89,6 @@ interface TaskStore {
   pruneSyncedTasks: (serverIds: string[]) => void
   removeTask: (id: string) => Promise<void>
   clearTasks: () => void
-  setCurrentTask: (taskId: string | null) => void
-  getCurrentTask: () => Task | null
   retryTask: (id: string, payload?: GenerateNotePayload) => Promise<void>
 }
 
@@ -102,7 +100,6 @@ export const useTaskStore = create<TaskStore>()(
   persist(
     (setState, getState) => ({
       tasks: [],
-      currentTaskId: null,
       hydrated: false,
       syncStatus: 'idle',
       createFormTick: 0,
@@ -110,7 +107,6 @@ export const useTaskStore = create<TaskStore>()(
       setSyncStatus: status => setState({ syncStatus: status }),
       requestNewNote: () =>
         setState(state => ({
-          currentTaskId: null,
           createFormTick: state.createFormTick + 1,
         })),
 
@@ -131,7 +127,6 @@ export const useTaskStore = create<TaskStore>()(
             } as Task,
             ...state.tasks,
           ],
-          currentTaskId: taskId,
         })),
 
       addPendingTasks: items =>
@@ -152,7 +147,6 @@ export const useTaskStore = create<TaskStore>()(
           }))
           return {
             tasks: [...(created as Task[]), ...state.tasks],
-            currentTaskId: items[items.length - 1].taskId,
           }
         }),
 
@@ -318,17 +312,8 @@ export const useTaskStore = create<TaskStore>()(
             return ids.has(t.id)
           })
           if (tasks.length === state.tasks.length) return state
-          const currentExists = tasks.some(t => t.id === state.currentTaskId)
-          return {
-            tasks,
-            currentTaskId: currentExists ? state.currentTaskId : null,
-          }
+          return { tasks }
         }),
-
-      getCurrentTask: () => {
-        const currentTaskId = getState().currentTaskId
-        return getState().tasks.find(task => task.id === currentTaskId) || null
-      },
 
       retryTask: async (id, payload) => {
         const task = getState().tasks.find(t => t.id === id)
@@ -366,8 +351,10 @@ export const useTaskStore = create<TaskStore>()(
       removeTask: async id => {
         setState(state => ({
           tasks: state.tasks.filter(t => t.id !== id),
-          currentTaskId: state.currentTaskId === id ? null : state.currentTaskId,
         }))
+        if (useNoteSelection.getState().selectedTaskId === id) {
+          useNoteSelection.getState().selectTask(null)
+        }
         if (isStandaloneApp()) {
           useQueueStore.getState().removeEntry(id)
           clearTaskLocal(id)
@@ -379,9 +366,10 @@ export const useTaskStore = create<TaskStore>()(
         })
       },
 
-      clearTasks: () => setState({ tasks: [], currentTaskId: null }),
-
-      setCurrentTask: taskId => setState({ currentTaskId: taskId }),
+      clearTasks: () => {
+        setState({ tasks: [] })
+        useNoteSelection.getState().selectTask(null)
+      },
     }),
     {
       name: 'task-storage',
@@ -397,7 +385,7 @@ export const useTaskStore = create<TaskStore>()(
           await del(name)
         },
       })),
-      partialize: state => ({ tasks: state.tasks, currentTaskId: state.currentTaskId }),
+      partialize: state => ({ tasks: state.tasks }),
       onRehydrateStorage: () => state => {
         state?.setHydrated?.()
       },

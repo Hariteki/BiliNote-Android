@@ -135,10 +135,6 @@ function AppShell() {
   )
   const showNav = mainRoutes.includes(location.pathname)
 
-  useEffect(() => {
-    document.documentElement.style.setProperty('--snackbar-offset', showNav ? '96px' : '16px')
-  }, [showNav])
-
   // 接上后台保活：收掉上次残留的服务，盯着排队变化
   useEffect(() => {
     initKeepAlive()

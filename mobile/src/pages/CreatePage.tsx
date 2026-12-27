@@ -209,7 +209,10 @@ export default function CreatePage() {
                       type="button"
                       className="icon-btn sm"
                       aria-label="清空链接"
-                      onClick={() => setVideoUrl('')}
+                      onClick={() => {
+                        setVideoUrl('')
+                        setError('')
+                      }}
                     >
                       <Icon name="close" />
                     </button>

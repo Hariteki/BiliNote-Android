@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { memo, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import TopAppBar from '../components/TopAppBar'
 import Icon from '../components/Icon'
@@ -9,9 +9,11 @@ import MarkdownContent from '../components/MarkdownContent'
 import MarkmapView from '../components/MarkmapView'
 import TranscriptView from '../components/TranscriptView'
 import ChatView from '../components/ChatView'
+import NoteSkeleton from '../components/NoteSkeleton'
 import { useSnackbar } from '../components/Snackbar'
 import { errorMessage, ApiError } from '../api/client'
 import { useTaskStore } from '../store/taskStore'
+import { useNoteSelection } from '../store/noteSelectionStore'
 import { copyTextToClipboard, saveBlob } from '../utils/android'
 import {
   formatDateTime,
@@ -31,13 +33,55 @@ const tabItems: { key: NoteTab; label: string; icon: string }[] = [
   { key: 'chat', label: '问答', icon: 'question_answer' },
 ]
 
+/** 正文超过这个字数（通常是带了很多原片截图的长笔记）就先出占位页，等第一帧画完再渲染正文 */
+const HEAVY_CONTENT_CHARS = 50000
+
+/** 去掉正文开头的「来源链接」引用行；memo 住，页面其他状态变化时不重复处理长字符串 */
+const NoteBody = memo(function NoteBody({ raw }: { raw: string }) {
+  const cleaned = useMemo(() => raw.replace(/^>\s*来源链接：[^\n]*\n*/m, ''), [raw])
+  return <MarkdownContent content={cleaned} />
+})
+
+/**
+ * 长笔记的正文渲染很吃时间：返回 false 表示还在占位阶段。
+ * 等页面外壳和骨架真正画到屏幕上（两帧 + 一点余量）之后才返回 true 去挂载正文，
+ * 这样点开笔记的瞬间就能看到正文页，而不是卡在历史列表里没反应。
+ */
+function useContentReady(key: string, heavy: boolean) {
+  const [ready, setReady] = useState(!heavy)
+  useEffect(() => {
+    if (!heavy) {
+      setReady(true)
+      return
+    }
+    setReady(false)
+    let cancelled = false
+    let raf1 = 0
+    let raf2 = 0
+    let timer = 0
+    raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => {
+        timer = window.setTimeout(() => {
+          if (!cancelled) setReady(true)
+        }, 24)
+      })
+    })
+    return () => {
+      cancelled = true
+      cancelAnimationFrame(raf1)
+      cancelAnimationFrame(raf2)
+      clearTimeout(timer)
+    }
+  }, [key, heavy])
+  return ready
+}
+
 export default function NotePage() {
   const navigate = useNavigate()
   const { show } = useSnackbar()
   const tasks = useTaskStore(state => state.tasks)
-  const currentTaskId = useTaskStore(state => state.currentTaskId)
+  const currentTaskId = useNoteSelection(state => state.selectedTaskId)
   const retryTask = useTaskStore(state => state.retryTask)
-  const setCurrentTask = useTaskStore(state => state.setCurrentTask)
 
   const currentTask = tasks.find(t => t.id === currentTaskId)
   const taskStatus = currentTask?.status || 'PENDING'
@@ -96,8 +140,14 @@ export default function NotePage() {
   const createdAt = isMultiVersion
     ? selectedVersion?.created_at || ''
     : currentTask?.createdAt || ''
-  const hasContent = !!content.trim() && content !== 'loading' && content !== 'empty'
+  const hasContent =
+    content !== 'loading' && content !== 'empty' && !/^\s*$/.test(content)
   const title = currentTask?.audioMeta?.title || '笔记详情'
+  const heavyContent = hasContent && content.length > HEAVY_CONTENT_CHARS
+  const contentReady = useContentReady(
+    `${currentTaskId || ''}:${heavyContent ? 'heavy' : 'light'}`,
+    heavyContent,
+  )
 
   const handleCopy = async () => {
     const ok = await copyTextToClipboard(content)
@@ -334,7 +384,11 @@ export default function NotePage() {
               videoUrl={currentTask.formData?.video_url}
             />
             {hasContent ? (
-              <MarkdownContent content={content.replace(/^>\s*来源链接：[^\n]*\n*/m, '')} />
+              contentReady ? (
+                <NoteBody raw={content} />
+              ) : (
+                <NoteSkeleton />
+              )
             ) : (
               <EmptyState
                 icon="article"
