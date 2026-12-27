@@ -4,13 +4,13 @@
 
 <h1 align="center">BiliNote Android</h1>
 
-在手机上就能用的 B 站视频笔记 App：粘个视频链接，自动整理成文字笔记，还带导图、原片截图、看图问答。全在手机本地跑，不用服务器。
+**B 站视频转笔记** App：在手机上粘个 B 站视频链接，自动转成文字笔记，还带导图、原片截图、看图问答。全在手机本地跑，不用服务器。
 
 当前版本：**v1.0.2**
 
 ## 能干啥
 
-- 填 B 站视频链接 / BV 号 / 分享文本，生成 Markdown 笔记（导图、原片截图、转写原文、笔记问答）
+- **B 站视频转笔记**：填 B 站视频链接 / BV 号 / 分享文本，自动转成 Markdown 笔记（导图、原片截图、转写原文、笔记问答）
 - AI 模型自己配 Key：OpenAI、Claude、Gemini、DeepSeek、通义千问、Groq、OpenRouter、自定义
 - 转文字：必剪 / OpenAI / Groq，或者用本地转写（不联网、不要 Key）
 - 可以排队、后台识别、识别完弹通知；收藏夹能批量导入；历史记录、搜索、深色浅色主题
@@ -56,3 +56,7 @@ adb install -r build/BiliNote-standalone.apk   # 装到手机
 - `v1.0.2`（当前）：本地转写、内置模型版 APK、后台保活、后台通知、排队续跑、纯画面识别、内置登录页、竖屏锁定等
 - `v1.0.1`：换了粉色图标
 - `v1.0.0`：第一个版本
+
+## 致谢
+
+本项目基于 [JefferyHcool/BiliNote](https://github.com/JefferyHcool/BiliNote) 改造而来，感谢原作者 Jeffery Huang。沿用 MIT 开源协议，详见 [LICENSE](LICENSE)。
