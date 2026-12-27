@@ -50,9 +50,13 @@ find "$PROJ/src" -name '*.java' > "$OUT/sources.txt"
 mkdir -p "$OUT/dex"
 find "$OUT/classes" -name '*.class' -print0 | xargs -0 "$BT/d8" --min-api 30 --output "$OUT/dex"
 
-# 4) 把 dex 塞进刚才的基础 APK
+# 4) 把 dex 和本地转写用的原生库（libsherpa-onnx-jni.so）塞进刚才的基础 APK
 cp "$OUT/base.apk" "$OUT/app-unsigned.apk"
 (cd "$OUT/dex" && zip -q "$OUT/app-unsigned.apk" classes.dex)
+rm -rf "$OUT/lib"
+mkdir -p "$OUT/lib/arm64-v8a"
+cp "$PROJ/jniLibs/arm64-v8a/"*.so "$OUT/lib/arm64-v8a/"
+(cd "$OUT" && zip -q "$OUT/app-unsigned.apk" lib/arm64-v8a/*.so)
 
 # 5) 签名：用调试密钥签，第一次构建时会自动生成
 KS="$PROJ/debug.keystore"

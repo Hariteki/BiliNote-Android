@@ -204,7 +204,7 @@ async function runTask(taskId: string, payload: GenerateNotePayload) {
     // 视频越长下载清晰度越低，省手机空间和流量
     const videoQn = durationSec > 1800 ? 16 : durationSec > 600 ? 32 : 64
 
-    // 勾选了「原片截图」才下载视频来抽帧
+    // 勾选了「原片截图」才提前下载视频来抽帧；没勾的话等确认没字幕、没音轨时再下载
     let videoPath = ''
     if (wantScreenshot) {
       await checkpoint(taskId)
@@ -224,6 +224,8 @@ async function runTask(taskId: string, payload: GenerateNotePayload) {
     }
 
     let noAudioTrack = false
+    // 无声视频自动改成纯画面识别：哪怕没勾「原片截图」，也会自动下载视频、抽帧来生成笔记
+    let visionFallback = false
     if (!transcript) {
       await checkpoint(taskId)
       let audioPath = ''
@@ -253,49 +255,78 @@ async function runTask(taskId: string, payload: GenerateNotePayload) {
           noAudioTrack = true
         }
       }
-      if (noAudioTrack) {
-        // 视频没有音轨就跳过转写，只靠画面截图生成笔记
-        setStatus(taskId, 'DOWNLOADING', '该视频没有音轨，跳过语音转写…')
-        console.warn('[local] 视频没有音轨，跳过转写，回退纯画面笔记')
-      } else {
+      if (!noAudioTrack) {
         audioMeta.file_path = audioPath
         await checkpoint(taskId)
-        setStatus(taskId, 'TRANSCRIBING', '正在语音转写…')
         const transcriberType = payload.transcriber_type || 'bcut'
-        const tr = await invoke<{
-          language: string
-          full_text: string
-          segments: { start: number; end: number; text: string }[]
-          raw?: any
-        }>('transcribe', {
-          type: transcriberType,
-          audioPath,
-          groqApiKey: transcriberType === 'groq' ? payload.transcriber_api_key || '' : '',
-          openaiApiKey: transcriberType === 'openai' ? payload.transcriber_api_key || '' : '',
-          openaiBaseUrl: payload.transcriber_base_url || '',
-          durationSec,
-        })
-        transcript = {
-          language: tr.language || 'zh',
-          full_text: tr.full_text || '',
-          segments: tr.segments || [],
-          raw: tr.raw ?? null,
+        setStatus(
+          taskId,
+          'TRANSCRIBING',
+          transcriberType === 'local' ? '正在本地语音转写…' : '正在语音转写…',
+        )
+        try {
+          const tr = await invoke<{
+            language: string
+            full_text: string
+            segments: { start: number; end: number; text: string }[]
+            raw?: any
+          }>('transcribe', {
+            type: transcriberType,
+            audioPath,
+            groqApiKey: transcriberType === 'groq' ? payload.transcriber_api_key || '' : '',
+            openaiApiKey: transcriberType === 'openai' ? payload.transcriber_api_key || '' : '',
+            openaiBaseUrl: transcriberType === 'openai' ? payload.transcriber_base_url || '' : '',
+            durationSec,
+          })
+          transcript = {
+            language: tr.language || 'zh',
+            full_text: tr.full_text || '',
+            segments: tr.segments || [],
+            raw: tr.raw ?? null,
+          }
+        } catch (trErr: any) {
+          if (isNoAudioError(trErr)) {
+            // 转写时才发现其实没音轨（比如音频流里是空的），也按无声视频处理
+            noAudioTrack = true
+          } else {
+            throw trErr
+          }
         }
+      }
+      if (noAudioTrack) {
+        // 没有音轨：跳过转写，后面改走纯画面识别
+        setStatus(taskId, 'DOWNLOADING', '该视频没有音轨，跳过语音转写…')
+        console.warn('[local] 视频没有音轨，跳过转写，改用纯画面生成笔记')
       }
     }
 
     const hasTranscriptText = !!transcript && ((transcript.segments?.length || 0) > 0 || !!transcript.full_text)
     if (!hasTranscriptText) {
+      // 没有字幕、也没识别到语音（无声视频 / 纯音乐视频）：自动改成纯画面识别，视频还没下载就补下载
       if (!videoPath) {
-        throw new Error(
-          noAudioTrack
-            ? wantScreenshot
-              ? '该视频没有音轨，且画面下载失败，无法生成笔记'
-              : '该视频没有音轨，且未勾选「原片截图」（画面理解），无法生成笔记。请勾选「原片截图」后重试'
-            : '未获取到视频字幕或语音转写内容',
+        setStatus(
+          taskId,
+          'DOWNLOADING',
+          noAudioTrack ? '该视频没有音轨，正在下载视频画面…' : '没有识别到说话内容，正在下载视频画面…',
         )
+        await checkpoint(taskId)
+        try {
+          const video = await invoke<{ path: string }>('biliDownloadVideo', {
+            bvid: info.bvid,
+            cid: info.cid,
+            qn: videoQn,
+          })
+          videoPath = video.path
+        } catch {
+          throw new Error(
+            noAudioTrack
+              ? '该视频没有音轨，且画面下载失败，无法生成笔记'
+              : '没有识别到字幕或语音内容，且画面下载失败，无法生成笔记',
+          )
+        }
       }
-      // 没音轨或转写是空的也没关系，有画面截图就能生成笔记
+      visionFallback = true
+      setStatus(taskId, 'DOWNLOADING', '已改为纯画面识别（不依赖语音转写）…')
       transcript = { language: 'zh', full_text: '', segments: [], raw: null }
     } else if (!transcript.segments?.length && transcript.full_text) {
       transcript.segments = [{ start: 0, end: audioMeta.duration || 0, text: transcript.full_text }]
@@ -303,7 +334,8 @@ async function runTask(taskId: string, payload: GenerateNotePayload) {
 
     await checkpoint(taskId)
     let images: string[] = []
-    if (wantScreenshot && videoPath) {
+    // 勾了原片截图，或者是无声视频的纯画面兜底，都要抽帧喂给模型
+    if ((wantScreenshot || visionFallback) && videoPath) {
       setStatus(taskId, 'DOWNLOADING', '正在抽帧并拼图…')
       const grid = payload.grid_size && payload.grid_size.length >= 2 ? payload.grid_size : [2, 2]
       const frames = await invoke<{ images: string[] }>('extractFrames', {

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import Icon from '../components/Icon'
 import TextField from '../components/TextField'
 import SelectField from '../components/SelectField'
+import LocalAsrPanel from '../components/LocalAsrPanel'
 import FilterChip from '../components/FilterChip'
 import StepperField from '../components/StepperField'
 import { useSnackbar } from '../components/Snackbar'
@@ -560,6 +561,7 @@ export default function OnboardingPage() {
                 )}
                 {stepError && <div className="helper-text text-error">{stepError}</div>}
               </section>
+              {trType === 'local' && <LocalAsrPanel />}
               <div className="provider-form-actions">
                 <button type="button" className="btn btn-outlined" onClick={() => setStep(3)}>
                   上一步

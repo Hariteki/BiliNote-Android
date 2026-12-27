@@ -835,6 +835,13 @@
   border-radius: 2px;
 }
 
+.linear-progress > .bar {
+  height: 100%;
+  background: var(--md-sys-color-primary);
+  border-radius: 2px;
+  transition: width 200ms linear;
+}
+
 .linear-progress.indeterminate::before {
   content: '';
   position: absolute;

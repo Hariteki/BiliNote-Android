@@ -48,7 +48,7 @@ export interface GenerateNotePayload {
   grid_size: number[]
   /** 安卓版：这次用哪个服务商（用户自己的 Key），不会存进后端数据库 */
   provider_override?: ProviderOverridePayload
-  /** 安卓版：这次用哪家把语音转成文字：bcut、openai 或 groq */
+  /** 安卓版：这次用哪家把语音转成文字：bcut、local（本地离线）、openai 或 groq */
   transcriber_type?: string
   /** 安卓版：语音转文字用的 Key（Groq 或 OpenAI 的） */
   transcriber_api_key?: string

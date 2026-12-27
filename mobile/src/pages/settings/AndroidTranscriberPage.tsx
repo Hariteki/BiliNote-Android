@@ -5,11 +5,12 @@ import Icon from '../../components/Icon'
 import SelectField from '../../components/SelectField'
 import TextField from '../../components/TextField'
 import ProviderLogo from '../../components/ProviderLogo'
+import LocalAsrPanel from '../../components/LocalAsrPanel'
 import { useSnackbar } from '../../components/Snackbar'
 import { androidTranscriberOptions } from '../../constants'
 import { useAndroidStore } from '../../store/androidStore'
 
-/** 云转写引擎设置：必剪、OpenAI 或 Groq */
+/** 语音转写引擎设置：必剪、本地离线转写、OpenAI 或 Groq */
 export default function AndroidTranscriberPage() {
   const navigate = useNavigate()
   const { show } = useSnackbar()
@@ -27,6 +28,8 @@ export default function AndroidTranscriberPage() {
   const [openaiKey, setOpenaiKey] = useState(openaiProvider?.apiKey || '')
   const [showKey, setShowKey] = useState(false)
   const [saving, setSaving] = useState(false)
+  // null = 还没查过本地模型状态；true/false = 已装 / 没装
+  const [localInstalled, setLocalInstalled] = useState<boolean | null>(null)
 
   const groqProvider = providers.find(p => p.presetId === 'groq' && p.apiKey.trim())
 
@@ -57,7 +60,11 @@ export default function AndroidTranscriberPage() {
     try {
       setTranscriberType(selectedType)
       setGroqApiKey(groqKey.trim())
-      show('已保存')
+      if (selectedType === 'local' && localInstalled === false) {
+        show('已保存，记得先下载本地模型再使用')
+      } else {
+        show('已保存')
+      }
     } finally {
       setSaving(false)
     }
@@ -74,8 +81,8 @@ export default function AndroidTranscriberPage() {
         <div className="form-stack">
           <section className="form-card">
             <div className="form-card-title">
-              <Icon name="cloud_queue" />
-              云转写引擎
+              <Icon name="graphic_eq" />
+              转写引擎
             </div>
             <SelectField
               label="转写引擎"
@@ -86,6 +93,7 @@ export default function AndroidTranscriberPage() {
               }))}
               onChange={setSelectedType}
             />
+
 
             {selectedType === 'groq' && (
               <>
@@ -163,6 +171,10 @@ export default function AndroidTranscriberPage() {
               保存
             </button>
           </section>
+
+          {selectedType === 'local' && (
+            <LocalAsrPanel onInstalledChange={setLocalInstalled} />
+          )}
         </div>
       </div>
     </div>

@@ -29,7 +29,13 @@ public class NativeEngine {
             case "extractFrames":
                 return actionExtractFrames(args);
             case "transcribe":
-                return actionTranscribe(args);
+                return actionTranscribe(ctx, args);
+            case "localAsrStatus":
+                return LocalAsr.status(ctx).toString();
+            case "localAsrDownload":
+                return LocalAsr.startDownload(ctx).toString();
+            case "localAsrDelete":
+                return LocalAsr.deleteModel(ctx).toString();
             case "extractScreenshot":
                 return actionExtractScreenshot(args);
             case "biliFavFolders":
@@ -142,9 +148,13 @@ public class NativeEngine {
         return out.toString();
     }
 
-    private static String actionTranscribe(JSONObject args) throws Exception {
+    private static String actionTranscribe(Context ctx, JSONObject args) throws Exception {
         String type = args.optString("type", "bcut");
         String audioPath = args.optString("audioPath", "");
+        // 本地转写走手机自己的引擎，云端引擎（必剪 / OpenAI / Groq）走网络
+        if ("local".equalsIgnoreCase(type)) {
+            return LocalAsr.transcribe(ctx, audioPath).toString();
+        }
         String groqKey = args.optString("groqApiKey", "");
         String openaiKey = args.optString("openaiApiKey", "");
         String openaiBase = args.optString("openaiBaseUrl", "");

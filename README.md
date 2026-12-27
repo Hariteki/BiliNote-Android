@@ -11,8 +11,9 @@
 ## 功能概览
 
 - **自带 API Key**：支持 OpenAI、Anthropic Claude、Google Gemini、DeepSeek、通义千问、Groq、OpenRouter，以及自定义 OpenAI 兼容端点。只展示、只允许支持视觉的模型（元数据 + 规则预筛 + 真实视觉探测）。
-- **两种生成方式**：由「原片截图」开关决定是否带图。勾选时下载视频、抽帧拼图，再结合字幕 / 转写做多模态生成；取消勾选则只用文字生成（字幕 / 云转写）。视频没有音轨时自动跳过转写，按画面生成笔记。
+- **两种生成方式**：由「原片截图」开关决定是否带图。勾选时下载视频、抽帧拼图，再结合字幕 / 转写做多模态生成；取消勾选则只用文字生成（字幕 / 转写）。视频没有音轨、或者识别不到语音时，会自动跳过转写、改为纯画面识别生成笔记（没勾「原片截图」也会自动兜底）。
 - **云转写**：必剪（默认）、OpenAI 语音转写、Groq 语音转写。
+- **本地离线转写**：内置「本地转写（离线）」引擎（sherpa-onnx + SenseVoice-Small int8）：在手机 CPU 上跑，不联网、不用 API Key，骁龙 / 联发科都能用，支持中英日韩粤。模型约 228MB，在「设置 → 音频转写」里一键下载，下完离线可用。
 - **首次启动引导**：4 步完成 API Key → 选模型（视觉检测）→ 生成参数 → 转写设置。
 - **识别队列**：加入后不会自动开始，需手动开始 / 暂停 / 继续。运行中点其它任务的开始会排队，等前面的完成后自动开始。长按可批量操作（全选 / 反选 / 批量开始 / 批量删除）；右下角悬浮胶囊一键全部开始 / 暂停 / 继续；每个任务都能单独编辑生成选项。
 - **历史与笔记**：历史 / 队列双 tab，支持搜索（含拼音）、收藏；笔记 / 导图 / 原文 / 问答四视图；原片截图插入；Markdown 导出；深浅色主题。笔记图片预览支持双指缩放、拖动、双击（整页缩放已禁用）。
@@ -33,8 +34,12 @@ android/               原生 Java 引擎与 WebView 壳（手动 aapt2 + javac 
     BiliApi.java       B 站 WBI 签名、视频信息、字幕、播放流、收藏夹、登录
     MediaProc.java     提取音轨、视频抽帧拼图（带去重）、原片截图
     CloudAsr.java      必剪 / OpenAI / Groq 云转写
+    LocalAsr.java      本地离线转写（sherpa-onnx + SenseVoice，自带模型下载 / 校验、VAD 分段）
     HttpClient.java    HTTP 客户端
+  src/com/k2fsa/sherpa/onnx/  sherpa-onnx 官方 Java API
+  jniLibs/arm64-v8a/libsherpa-onnx-jni.so  本地转写原生库（预编译，含 ONNX Runtime）
   assets/bili-login/   内置移动端登录页（HTML/CSS/JS + 二维码库）
+  assets/bili-asr/     Silero VAD 小模型（643KB，本地转写分段用）
   res/                 应用图标资源（自适应图标、矢量前景、各密度 PNG）
   AndroidManifest.xml  应用清单
   build.sh             构建脚本（前端 dist 内嵌进 assets/m）
@@ -63,9 +68,13 @@ adb install -r android/build/BiliNote-standalone.apk
 
 签名使用调试签名。仓库附带固定的 `android/debug.keystore`（store / key 密码均为 `android`，alias 为 `debug`），保证新版本可直接覆盖升级；正式分发时可换成自己的签名。
 
+本地转写用的 `android/jniLibs/arm64-v8a/libsherpa-onnx-jni.so` 已随仓库提供（arm64-v8a，约 24MB，内含 ONNX Runtime），直接构建 APK 即可，不需要装 NDK。需要自行重编原生库时可参考 sherpa-onnx 仓库的 `build-android-arm64-v8a.sh`（NDK 27，`BUILD_SHARED_LIBS=OFF` 静态链接 ONNX Runtime）。
+
+> 本地转写模型不随仓库 / APK 分发，首次使用时由 App 从 ModelScope / HuggingFace 下载到应用私有目录并按 SHA-256 校验；模型权重（SenseVoice-Small）遵循其原始 FunASR 模型开源许可协议。
+
 ## 发布
 
-- `v1.0.2`（当前）：无音轨视频跳过转写、识别队列排队、抽帧去重、内置移动端登录页、返回键层级返回、原片截图开关、笔记图片手势缩放等。
+- `v1.0.2`（当前）：新增本地离线语音转写（SenseVoice int8）、无声视频自动纯视觉识别；无音轨视频跳过转写、识别队列排队、抽帧去重、内置移动端登录页、返回键层级返回、原片截图开关、笔记图片手势缩放等。
 - `v1.0.1`：更换为粉色应用图标（自适应图标 + 各密度 PNG，versionCode 2）。
 - `v1.0.0`：首个可安装版本。
 
