@@ -757,6 +757,10 @@ export default function HistoryPage() {
               const info = statusInfo(task)
               const title = taskTitle(task)
               const selected = selectedIds.has(task.id)
+              const failReason =
+                task.status === 'FAILED'
+                  ? getStatusEntry(task.id)?.message || task.statusMessage || ''
+                  : ''
               return (
                 <div
                   key={task.id}
@@ -792,6 +796,7 @@ export default function HistoryPage() {
                         )}
                         <span className="task-time">{formatDateTime(task.createdAt)}</span>
                       </div>
+                      {failReason && <div className="task-error">{failReason}</div>}
                     </div>
                   </button>
                   <div className="queue-actions">

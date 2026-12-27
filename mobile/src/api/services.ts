@@ -70,6 +70,7 @@ export interface TaskStatusResponse {
     markdown: string
     transcript: Task['transcript']
     audio_meta: Task['audioMeta']
+    no_audio?: boolean
   }
 }
 

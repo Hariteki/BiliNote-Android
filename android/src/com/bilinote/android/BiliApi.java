@@ -149,11 +149,10 @@ public class BiliApi {
         long now = System.currentTimeMillis();
         if (!cachedMixinKey.isEmpty() && now - cachedMixinAt < 3600_000L) return cachedMixinKey;
         try {
-            HttpClient.Response res = HttpClient.get(
+            JSONObject json = getApiJson(
                     "https://api.bilibili.com/x/web-interface/nav",
                     headers(ctx, "https://www.bilibili.com/", true),
                     15000);
-            JSONObject json = new JSONObject(res.body);
             JSONObject wbi = json.optJSONObject("data").optJSONObject("wbi_img");
             if (wbi == null) throw new IOException("无法获取 WBI 签名参数");
             String imgKey = fileKey(wbi.optString("img_url"));
@@ -207,6 +206,23 @@ public class BiliApi {
 
     private static String joinUrl(String base, String query) {
         return base + (base.contains("?") ? "&" : "?") + query;
+    }
+
+    /** B 站接口偶尔返回空内容，自动重试两次（隔 1 秒）；还不行就抛出看得懂的提示 */
+    private static JSONObject getApiJson(String url, Map<String, String> headers, int timeoutMs) throws Exception {
+        for (int attempt = 0; attempt < 3; attempt++) {
+            if (attempt > 0) Thread.sleep(1000);
+            HttpClient.Response res = HttpClient.get(url, headers, timeoutMs);
+            if (res.error != null && !res.error.isEmpty()) continue;
+            String body = res.body == null ? "" : res.body.trim();
+            if (body.isEmpty()) continue;
+            try {
+                return new JSONObject(body);
+            } catch (Exception ignored) {
+                // 返回的不是 JSON，也按失败重试
+            }
+        }
+        throw new IOException("网络开小差了，请稍后重试");
     }
 
     private static final Pattern BV_PATTERN = Pattern.compile("BV[0-9A-Za-z]{10}");
@@ -269,8 +285,7 @@ public class BiliApi {
         if (!bvid.isEmpty()) params.put("bvid", bvid);
         else params.put("aid", String.valueOf(aid));
         String viewUrl = joinUrl("https://api.bilibili.com/x/web-interface/view", buildSimpleQuery(params));
-        HttpClient.Response viewRes = HttpClient.get(viewUrl, headers(ctx, "https://www.bilibili.com/", true), 20000);
-        JSONObject viewJson = new JSONObject(viewRes.body);
+        JSONObject viewJson = getApiJson(viewUrl, headers(ctx, "https://www.bilibili.com/", true), 20000);
         if (viewJson.optInt("code", -1) != 0) {
             throw new IllegalStateException("获取视频信息失败：" + viewJson.optString("message", "未知错误"));
         }
@@ -335,11 +350,10 @@ public class BiliApi {
             params.put("cid", String.valueOf(cid));
             String query = signedQuery(ctx, params);
             String videoReferer = "https://www.bilibili.com/video/" + bvid;
-            HttpClient.Response res = HttpClient.get(
+            JSONObject json = getApiJson(
                     "https://api.bilibili.com/x/player/wbi/v2?" + query,
                     headers(ctx, videoReferer, true),
                     15000);
-            JSONObject json = new JSONObject(res.body);
             if (json.optInt("code", -1) != 0) return null;
             JSONObject data = json.optJSONObject("data");
             if (data == null) return null;
@@ -374,8 +388,7 @@ public class BiliApi {
             String subUrl = chosen.optString("subtitle_url", "");
             if (subUrl.isEmpty()) return null;
             if (subUrl.startsWith("//")) subUrl = "https:" + subUrl;
-            HttpClient.Response bodyRes = HttpClient.get(subUrl, headers(ctx, videoReferer, true), 15000);
-            JSONObject bodyJson = new JSONObject(bodyRes.body);
+            JSONObject bodyJson = getApiJson(subUrl, headers(ctx, videoReferer, true), 15000);
             JSONArray body = bodyJson.optJSONArray("body");
             if (body == null || body.length() == 0) return null;
             JSONArray segments = new JSONArray();
@@ -418,11 +431,10 @@ public class BiliApi {
         params.put("fourk", "1");
         String query = signedQuery(ctx, params);
         String referer = "https://www.bilibili.com/video/" + bvid;
-        HttpClient.Response res = HttpClient.get(
+        JSONObject json = getApiJson(
                 "https://api.bilibili.com/x/player/wbi/playurl?" + query,
                 headers(ctx, referer, true),
                 20000);
-        JSONObject json = new JSONObject(res.body);
         if (json.optInt("code", -1) != 0) {
             throw new IllegalStateException("获取播放地址失败：" + json.optString("message", "未知错误"));
         }
@@ -522,11 +534,10 @@ public class BiliApi {
         JSONObject out = new JSONObject();
         try {
             ensureGuestCookie(ctx);
-            HttpClient.Response navRes = HttpClient.get(
+            JSONObject navJson = getApiJson(
                     "https://api.bilibili.com/x/web-interface/nav",
                     headers(ctx, "https://www.bilibili.com/", true),
                     15000);
-            JSONObject navJson = new JSONObject(navRes.body);
             JSONObject navData = navJson.optJSONObject("data");
             boolean login = navData != null && navData.optBoolean("isLogin", false);
             if (!login) {
@@ -539,9 +550,8 @@ public class BiliApi {
 
             String url = "https://api.bilibili.com/x/v3/fav/folder/created/list-all"
                     + "?up_mid=" + mid + "&type=2&web_location=333.1387";
-            HttpClient.Response res = HttpClient.get(
+            JSONObject json = getApiJson(
                     url, headers(ctx, "https://space.bilibili.com/" + mid + "/favlist", true), 20000);
-            JSONObject json = new JSONObject(res.body);
             if (json.optInt("code", -1) != 0) {
                 out.put("loggedIn", true);
                 out.put("uname", uname);
@@ -585,48 +595,58 @@ public class BiliApi {
         }
     }
 
-    /** 取某个收藏夹里的视频，一页 20 条 */
-    public static JSONObject getFavVideos(Context ctx, long mediaId, int page) throws Exception {
-        int pn = Math.max(1, page);
-        String url = "https://api.bilibili.com/x/v3/fav/resource/list"
-                + "?media_id=" + mediaId
-                + "&ps=20&pn=" + pn
-                + "&platform=web&type=0&tid=0&order=mtime";
-        HttpClient.Response res = HttpClient.get(
-                url, headers(ctx, "https://www.bilibili.com/", true), 20000);
-        JSONObject json = new JSONObject(res.body);
+    /** 取某个收藏夹里的视频，一页 20 条；失败时返回带 error 的结果，不往外抛异常 */
+    public static JSONObject getFavVideos(Context ctx, long mediaId, int page) {
         JSONObject out = new JSONObject();
-        if (json.optInt("code", -1) != 0) {
-            out.put("videos", new JSONArray());
-            out.put("hasMore", false);
-            out.put("error", json.optString("message", "获取收藏夹内容失败"));
+        try {
+            int pn = Math.max(1, page);
+            String url = "https://api.bilibili.com/x/v3/fav/resource/list"
+                    + "?media_id=" + mediaId
+                    + "&ps=20&pn=" + pn
+                    + "&platform=web&type=0&tid=0&order=mtime";
+            JSONObject json = getApiJson(
+                    url, headers(ctx, "https://www.bilibili.com/", true), 20000);
+            if (json.optInt("code", -1) != 0) {
+                out.put("videos", new JSONArray());
+                out.put("hasMore", false);
+                out.put("error", json.optString("message", "获取收藏夹内容失败"));
+                return out;
+            }
+            JSONObject data = json.optJSONObject("data");
+            JSONArray medias = data == null ? null : data.optJSONArray("medias");
+            JSONArray videos = new JSONArray();
+            if (medias != null) {
+                for (int i = 0; i < medias.length(); i++) {
+                    JSONObject m = medias.optJSONObject(i);
+                    if (m == null) continue;
+                    String bvid = m.optString("bvid", m.optString("bv_id", ""));
+                    if (bvid == null || bvid.isEmpty()) continue;
+                    if (m.optInt("attr", 0) != 0) continue; // 已经失效的视频跳过
+                    JSONObject v = new JSONObject();
+                    v.put("bvid", bvid);
+                    v.put("title", m.optString("title", bvid));
+                    v.put("cover", httpsUrl(m.optString("cover", "")));
+                    v.put("duration", m.optInt("duration", 0));
+                    v.put("aid", m.optLong("id", 0));
+                    JSONObject upper = m.optJSONObject("upper");
+                    v.put("upper", upper == null ? "" : upper.optString("name", ""));
+                    videos.put(v);
+                }
+            }
+            boolean hasMore = data != null && data.optBoolean("has_more", false);
+            out.put("videos", videos);
+            out.put("hasMore", hasMore);
+            return out;
+        } catch (Exception e) {
+            try {
+                out.put("videos", new JSONArray());
+                out.put("hasMore", false);
+                String msg = e.getMessage();
+                out.put("error", msg == null || msg.isEmpty() ? "获取收藏夹内容失败" : msg);
+            } catch (Exception ignored) {
+            }
             return out;
         }
-        JSONObject data = json.optJSONObject("data");
-        JSONArray medias = data == null ? null : data.optJSONArray("medias");
-        JSONArray videos = new JSONArray();
-        if (medias != null) {
-            for (int i = 0; i < medias.length(); i++) {
-                JSONObject m = medias.optJSONObject(i);
-                if (m == null) continue;
-                String bvid = m.optString("bvid", m.optString("bv_id", ""));
-                if (bvid == null || bvid.isEmpty()) continue;
-                if (m.optInt("attr", 0) != 0) continue; // 已经失效的视频跳过
-                JSONObject v = new JSONObject();
-                v.put("bvid", bvid);
-                v.put("title", m.optString("title", bvid));
-                v.put("cover", httpsUrl(m.optString("cover", "")));
-                v.put("duration", m.optInt("duration", 0));
-                v.put("aid", m.optLong("id", 0));
-                JSONObject upper = m.optJSONObject("upper");
-                v.put("upper", upper == null ? "" : upper.optString("name", ""));
-                videos.put(v);
-            }
-        }
-        boolean hasMore = data != null && data.optBoolean("has_more", false);
-        out.put("videos", videos);
-        out.put("hasMore", hasMore);
-        return out;
     }
 
     /* ---------- 登录状态：查、刷新、退出 ---------- */
@@ -653,11 +673,10 @@ public class BiliApi {
                 out.put("loggedIn", false);
                 return out;
             }
-            HttpClient.Response res = HttpClient.get(
+            JSONObject json = getApiJson(
                     "https://api.bilibili.com/x/web-interface/nav",
                     headers(ctx, "https://www.bilibili.com/", true),
                     15000);
-            JSONObject json = new JSONObject(res.body);
             JSONObject data = json.optJSONObject("data");
             boolean login = data != null && data.optBoolean("isLogin", false);
             String uname = data == null ? "" : data.optString("uname", "");

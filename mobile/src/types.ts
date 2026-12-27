@@ -70,6 +70,8 @@ export interface Task {
   formData: TaskFormData
   platform?: string
   statusMessage?: string
+  /** 视频没有音轨，笔记是靠画面识别出来的 */
+  noAudio?: boolean
   /** 服务端那条记录最后更新的时间（单位秒），用来判断别的设备有没有更新过 */
   remoteUpdatedAt?: number
 }

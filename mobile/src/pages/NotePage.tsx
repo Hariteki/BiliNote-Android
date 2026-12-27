@@ -289,6 +289,13 @@ export default function NotePage() {
             </div>
           )}
 
+          {currentTask.noAudio && (
+            <div className="banner" style={{ margin: '12px 16px 0' }}>
+              <Icon name="volume_off" />
+              <div className="banner-body">该视频没有声音，已根据画面生成笔记</div>
+            </div>
+          )}
+
           <div className="note-meta-bar">
             {versions.length > 1 && (
               <button
@@ -342,7 +349,7 @@ export default function NotePage() {
 
       {activeTab === 'transcript' && (
         <div className="note-tab-content hide-scrollbar">
-          <TranscriptView transcript={currentTask.transcript} />
+          <TranscriptView transcript={currentTask.transcript} noAudio={currentTask.noAudio} />
         </div>
       )}
 

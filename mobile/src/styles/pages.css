@@ -317,6 +317,18 @@
   opacity: 0.8;
 }
 
+/* 失败的任务直接把原因写在卡片上，不用点进去才知道 */
+.task-error {
+  font: var(--md-sys-typescale-body-small);
+  color: var(--md-sys-color-error);
+  letter-spacing: 0.4px;
+  line-height: 18px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
 .task-delete {
   position: absolute;
   right: 4px;

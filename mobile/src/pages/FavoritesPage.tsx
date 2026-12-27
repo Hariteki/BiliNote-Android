@@ -133,13 +133,28 @@ export default function FavoritesPage() {
         hasMore: boolean
         error?: string
       }>('biliFavVideos', { mediaId: folder.id, page: nextPage })
-      if (res?.error) setVideoError(res.error)
+      if (res?.error) {
+        // 加载失败：保留已有的列表和分页进度，方便用户重试
+        setVideoError(res.error)
+        if (nextPage === 1) {
+          setVideos([])
+          setHasMore(false)
+          setPage(1)
+        }
+        return
+      }
       const list = (res?.videos || []).map(v => ({ ...v }))
+      setVideoError('')
       setVideos(prev => (nextPage === 1 ? list : [...prev, ...list]))
       setPage(nextPage)
       setHasMore(!!res?.hasMore)
     } catch (err: any) {
       setVideoError(errorMessage(err, '获取收藏夹内容失败'))
+      if (nextPage === 1) {
+        setVideos([])
+        setHasMore(false)
+        setPage(1)
+      }
     } finally {
       setLoadingVideos(false)
       setLoadingMore(false)
@@ -317,28 +332,43 @@ export default function FavoritesPage() {
             <div className="note-loading-desc">正在读取哔哩哔哩收藏夹…</div>
           </div>
         ) : !loggedIn ? (
-          <EmptyState
-            icon="bookmarks"
-            title="登录后查看 B 站收藏夹"
-            action={
-              <button
-                type="button"
-                className="btn btn-filled"
-                disabled={loggingIn}
-                onClick={handleLogin}
-              >
-                {loggingIn ? (
-                  <span className="circular-progress small on-primary" />
-                ) : (
-                  <Icon name="login" />
-                )}
-                {loggingIn ? '等待登录…' : '登录哔哩哔哩'}
-              </button>
-            }
-          />
+          error ? (
+            <EmptyState
+              icon="error"
+              error
+              title="收藏夹加载失败"
+              description={error}
+              action={
+                <button type="button" className="btn btn-filled" onClick={loadFolders}>
+                  <Icon name="refresh" />
+                  重试
+                </button>
+              }
+            />
+          ) : (
+            <EmptyState
+              icon="bookmarks"
+              title="登录后查看 B 站收藏夹"
+              action={
+                <button
+                  type="button"
+                  className="btn btn-filled"
+                  disabled={loggingIn}
+                  onClick={handleLogin}
+                >
+                  {loggingIn ? (
+                    <span className="circular-progress small on-primary" />
+                  ) : (
+                    <Icon name="login" />
+                  )}
+                  {loggingIn ? '等待登录…' : '登录哔哩哔哩'}
+                </button>
+              }
+            />
+          )
         ) : (
           <>
-            {error && (
+            {error && folders.length > 0 && (
               <div style={{ padding: '8px 12px 0' }}>
                 <div className="banner error">
                   <Icon name="error" />
@@ -347,7 +377,22 @@ export default function FavoritesPage() {
               </div>
             )}
             {folders.length === 0 ? (
-              <EmptyState icon="folder_off" title="没有读取到收藏夹" />
+              error ? (
+                <EmptyState
+                  icon="error"
+                  error
+                  title="收藏夹加载失败"
+                  description={error}
+                  action={
+                    <button type="button" className="btn btn-filled" onClick={loadFolders}>
+                      <Icon name="refresh" />
+                      重试
+                    </button>
+                  }
+                />
+              ) : (
+                <EmptyState icon="folder_off" title="没有读取到收藏夹" />
+              )
             ) : (
               <div className="fav-list" style={{ paddingTop: 8 }}>
                 {folders.map(folder => (
@@ -476,11 +521,19 @@ export default function FavoritesPage() {
         className="page-scroll hide-scrollbar"
         style={{ paddingBottom: selected.size > 0 ? 88 : 16 }}
       >
-        {videoError && (
+        {videoError && videos.length > 0 && (
           <div style={{ padding: '8px 12px 0' }}>
             <div className="banner error">
               <Icon name="error" />
               <div className="banner-body">{videoError}</div>
+              <button
+                type="button"
+                className="btn btn-text btn-sm"
+                style={{ flexShrink: 0 }}
+                onClick={() => loadFolderVideos(folder, page + 1)}
+              >
+                重试
+              </button>
             </div>
           </div>
         )}
@@ -489,6 +542,23 @@ export default function FavoritesPage() {
             <span className="circular-progress large" />
             <div className="note-loading-desc">正在读取收藏夹内容…</div>
           </div>
+        ) : videos.length === 0 && videoError ? (
+          <EmptyState
+            icon="error"
+            error
+            title="收藏夹加载失败"
+            description={videoError}
+            action={
+              <button
+                type="button"
+                className="btn btn-filled"
+                onClick={() => loadFolderVideos(folder, 1)}
+              >
+                <Icon name="refresh" />
+                重试
+              </button>
+            }
+          />
         ) : filteredVideos.length === 0 ? (
           <EmptyState icon="video_library" title={emptyTitle} />
         ) : (

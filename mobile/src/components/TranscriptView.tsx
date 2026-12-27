@@ -8,7 +8,13 @@ function formatTime(seconds: number): string {
   return `${mins}:${secs.toString().padStart(2, '0')}`
 }
 
-export default function TranscriptView({ transcript }: { transcript?: Transcript }) {
+export default function TranscriptView({
+  transcript,
+  noAudio,
+}: {
+  transcript?: Transcript
+  noAudio?: boolean
+}) {
   const [activeIndex, setActiveIndex] = useState<number | null>(null)
   const segments = transcript?.segments || []
 
@@ -16,9 +22,10 @@ export default function TranscriptView({ transcript }: { transcript?: Transcript
     return (
       <div className="empty-state">
         <div className="empty-state-icon">
-          <Icon name="subtitles_off" />
+          <Icon name={noAudio ? 'volume_off' : 'subtitles_off'} />
         </div>
-        <div className="empty-state-title">暂无转写内容</div>
+        <div className="empty-state-title">{noAudio ? '该视频没有声音' : '暂无转写内容'}</div>
+        {noAudio && <div className="empty-state-desc">笔记已根据画面识别生成</div>}
       </div>
     )
   }

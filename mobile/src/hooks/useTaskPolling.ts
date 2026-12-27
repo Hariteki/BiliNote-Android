@@ -43,6 +43,7 @@ export function useTaskPolling(interval = 3000) {
                   markdown: result.markdown,
                   transcript: result.transcript,
                   audioMeta: result.audio_meta,
+                  noAudio: !!result.no_audio,
                   statusMessage: '',
                 })
                 show('笔记生成成功')

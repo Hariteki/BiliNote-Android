@@ -19,6 +19,8 @@ export interface LocalNoteResult {
   markdown: string
   transcript: any
   audio_meta: any
+  /** 视频没有音轨，笔记是靠画面识别出来的 */
+  no_audio?: boolean
 }
 
 export const resultKey = (taskId: string) => `result:${taskId}`

@@ -407,6 +407,7 @@ async function runTask(taskId: string, payload: GenerateNotePayload) {
       markdown,
       transcript,
       audio_meta: audioMeta,
+      no_audio: noAudioTrack,
     })
     setStatus(taskId, 'SUCCESS')
     notifyTaskFinished(taskId, taskTitle, true)
