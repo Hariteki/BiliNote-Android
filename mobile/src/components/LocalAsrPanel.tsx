@@ -111,8 +111,12 @@ export default function LocalAsrPanel({ onInstalledChange }: LocalAsrPanelProps)
 
       {status && installed && (
         <>
-          <div className="helper-text" style={{ color: 'var(--md-sys-color-primary)' }}>
-            <Icon name="check_circle" size={16} /> 模型已就绪
+          <div
+            className="helper-text"
+            style={{ color: 'var(--md-sys-color-primary)', display: 'flex', alignItems: 'center', gap: 6 }}
+          >
+            <Icon name="check_circle" size={16} />
+            模型已就绪
           </div>
           <button
             type="button"
