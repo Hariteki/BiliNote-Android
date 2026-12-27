@@ -51,6 +51,20 @@ body {
   -moz-osx-font-smoothing: grayscale;
   -webkit-tap-highlight-color: transparent;
   overflow: hidden;
+  /* 界面文字默认不能长按选中 / 复制（底栏、顶栏、卡片、按钮这些） */
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* 只有正文内容能选中和复制：笔记正文、转写原文、问答内容，以及各种输入框 */
+input,
+textarea,
+[contenteditable='true'],
+.markdown-body,
+.transcript-list,
+.chat-messages {
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 button,
