@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import Icon from './Icon'
 
 interface FilterChipProps {
@@ -7,6 +8,8 @@ interface FilterChipProps {
   icon?: string
   disabled?: boolean
   className?: string
+  /** 标签后面的小数量角标，比如「全部 16」 */
+  trailing?: ReactNode
 }
 
 export default function FilterChip({
@@ -16,6 +19,7 @@ export default function FilterChip({
   icon,
   disabled,
   className = '',
+  trailing,
 }: FilterChipProps) {
   return (
     <button
@@ -31,6 +35,7 @@ export default function FilterChip({
         <Icon name={icon} />
       ) : null}
       <span>{label}</span>
+      {trailing !== undefined && <span className="chip-count">{trailing}</span>}
     </button>
   )
 }

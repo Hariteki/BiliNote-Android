@@ -237,14 +237,28 @@ export default function CreatePage() {
               style={{ padding: '4px 0', minHeight: 56 }}
               onClick={() => navigate('/settings/generation')}
             >
-              <span className="list-leading">
+              <span className="list-leading icon-tone tone-tertiary">
                 <Icon name="tune" />
               </span>
               <span className="list-body">
                 <span className="list-headline">当前默认设置</span>
-                <span className="list-supporting" style={{ display: 'block' }}>
-                  {modelLabel} · {styleLabel(generation.style)} · 间隔 {generation.videoInterval}s ·{' '}
-                  {generation.gridCols}×{generation.gridRows} 拼图
+                <span className="list-supporting spec-chips">
+                  <span className="spec-chip">
+                    <Icon name="smart_toy" />
+                    {modelLabel}
+                  </span>
+                  <span className="spec-chip">
+                    <Icon name="palette" />
+                    {styleLabel(generation.style)}
+                  </span>
+                  <span className="spec-chip">
+                    <Icon name="timer" />
+                    每 {generation.videoInterval}s
+                  </span>
+                  <span className="spec-chip">
+                    <Icon name="grid_view" />
+                    {generation.gridCols}×{generation.gridRows}
+                  </span>
                 </span>
               </span>
               <span className="list-trailing">

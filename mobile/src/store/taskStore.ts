@@ -77,6 +77,10 @@ interface TaskStore {
   setSyncStatus: (status: HistorySyncStatus) => void
   requestNewNote: () => void
   addPendingTask: (taskId: string, platform: string, formData: TaskFormData) => void
+  /** 一次加多条待处理任务（收藏夹批量入队用），只触发一次列表更新与落盘 */
+  addPendingTasks: (
+    items: { taskId: string; platform: string; formData: TaskFormData }[],
+  ) => void
   updateTaskContent: (id: string, data: Partial<Omit<Task, 'id' | 'createdAt'>>) => void
   mergeServerTask: (
     detail: HistoryDetail,
@@ -129,6 +133,28 @@ export const useTaskStore = create<TaskStore>()(
           ],
           currentTaskId: taskId,
         })),
+
+      addPendingTasks: items =>
+        setState(state => {
+          if (items.length === 0) return state
+          const createdAt = new Date().toISOString()
+          const created = items.map(it => ({
+            formData: it.formData,
+            id: it.taskId,
+            status: 'PENDING',
+            markdown: '',
+            platform: it.platform,
+            transcript: emptyTranscript(),
+            createdAt,
+            audioMeta: emptyAudioMeta(),
+            statusMessage: '',
+            remoteUpdatedAt: 0,
+          }))
+          return {
+            tasks: [...(created as Task[]), ...state.tasks],
+            currentTaskId: items[items.length - 1].taskId,
+          }
+        }),
 
       updateTaskContent: (id, data) =>
         setState(state => ({

@@ -257,6 +257,27 @@
   display: inline-block;
 }
 
+/* 筛选标签后面的数量小角标，比如「全部 16」 */
+.chip .chip-count {
+  margin-left: -2px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font: var(--md-sys-typescale-label-small);
+  font-variant-numeric: tabular-nums;
+  background: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.chip.selected .chip-count {
+  background: var(--md-sys-color-on-secondary-container);
+  color: var(--md-sys-color-secondary-container);
+}
+
 .chip.leading-icon {
   padding-left: 8px;
 }
@@ -422,6 +443,77 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
+}
+
+/* 列表前的图标放进圆角色块里，用不同颜色区分入口 */
+.list-item .list-leading.icon-tone {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--md-sys-shape-corner-medium);
+}
+
+.list-item .list-leading.icon-tone .material-symbols-outlined {
+  font-size: 22px;
+  width: 22px;
+  height: 22px;
+}
+
+.list-item .list-leading.tone-primary {
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+}
+
+.list-item .list-leading.tone-secondary {
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+
+.list-item .list-leading.tone-tertiary {
+  background: var(--md-sys-color-tertiary-container);
+  color: var(--md-sys-color-on-tertiary-container);
+}
+
+.list-item .list-leading.tone-success {
+  background: var(--md-ext-success-container);
+  color: var(--md-ext-on-success-container);
+}
+
+.list-item .list-leading.tone-warning {
+  background: var(--md-ext-warning-container);
+  color: var(--md-ext-on-warning-container);
+}
+
+/* 一行说明文字拆成带图标的小参数块，比如「模型 · 风格 · 间隔 · 拼图」 */
+.list-item .list-supporting.spec-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+  overflow: visible;
+  white-space: normal;
+}
+
+.spec-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 8px;
+  background: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--md-sys-typescale-label-small);
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.spec-chip .material-symbols-outlined {
+  font-size: 14px;
+  width: 14px;
+  height: 14px;
   flex-shrink: 0;
 }
 
@@ -931,6 +1023,74 @@
 }
 .badge.outline {
   border: 1px solid var(--md-sys-color-outline-variant);
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+/* 只有图标的小徽章（比如历史卡片上的「无音轨」），省地方 */
+.badge.icon-only {
+  padding: 0 5px;
+}
+
+/* ============================================================
+   任务状态胶囊：彩色图标 + 文字
+   完成=绿、失败=红、进行中=蓝（转圈）、暂停=黄、等待=灰
+   颜色走 tokens，深浅色自动切换
+   ============================================================ */
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px 0 4px;
+  border-radius: 11px;
+  font: var(--md-sys-typescale-label-small);
+  letter-spacing: 0.2px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.status-pill .status-pill-icon {
+  font-size: 16px;
+  width: 16px;
+  height: 16px;
+}
+
+.status-pill .circular-progress.small {
+  width: 14px;
+  height: 14px;
+  border-width: 2px;
+  margin: 0 1px;
+}
+
+.status-pill.tone-success {
+  background: var(--md-ext-success-container);
+  color: var(--md-ext-on-success-container);
+}
+
+.status-pill.tone-error {
+  background: var(--md-sys-color-error-container);
+  color: var(--md-sys-color-on-error-container);
+}
+
+.status-pill.tone-warning {
+  background: var(--md-ext-warning-container);
+  color: var(--md-ext-on-warning-container);
+}
+
+.status-pill.tone-info {
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+}
+
+.status-pill.tone-info .circular-progress.small {
+  border-color: var(--md-sys-color-on-primary-container);
+  border-top-color: transparent;
+  opacity: 0.85;
+}
+
+.status-pill.tone-neutral {
+  background: var(--md-sys-color-surface-container-highest);
   color: var(--md-sys-color-on-surface-variant);
 }
 

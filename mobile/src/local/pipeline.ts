@@ -100,6 +100,19 @@ export function createPendingTask(payload: GenerateNotePayload): string {
   return taskId
 }
 
+/** 一次创建多个排队任务：状态表只写一次盘，收藏夹批量入队用 */
+export function createPendingTasks(payloads: GenerateNotePayload[]): string[] {
+  const ids: string[] = []
+  for (const payload of payloads) {
+    const taskId = payload.task_id || uuidv4()
+    cancelledTasks.delete(taskId)
+    statusMap.set(taskId, { status: 'PENDING', message: '' })
+    ids.push(taskId)
+  }
+  persistStatuses()
+  return ids
+}
+
 /* ---------------- 暂停 / 继续任务 ---------------- */
 
 const pausedTasks = new Set<string>()

@@ -15,6 +15,8 @@ interface QueueState {
   /** 用户点过「开始」、但前面还有任务没跑完的，按点的顺序排着等自动开始 */
   startQueue: string[]
   addEntry: (taskId: string, payload: any) => void
+  /** 一次加多条（收藏夹批量入队用），只触发一次持久化写入 */
+  addEntries: (items: { taskId: string; payload: any }[]) => void
   updatePayload: (taskId: string, payload: any) => void
   removeEntry: (taskId: string) => void
   setActiveTask: (taskId: string | null) => void
@@ -38,6 +40,20 @@ export const useQueueStore = create<QueueState>()(
           const rest = state.entries.filter(e => e.taskId !== taskId)
           return {
             entries: [...rest, { taskId, payload, addedAt: Date.now() }],
+          }
+        }),
+
+      addEntries: items =>
+        set(state => {
+          if (items.length === 0) return state
+          const ids = new Set(items.map(i => i.taskId))
+          const rest = state.entries.filter(e => !ids.has(e.taskId))
+          const now = Date.now()
+          return {
+            entries: [
+              ...rest,
+              ...items.map(i => ({ taskId: i.taskId, payload: i.payload, addedAt: now })),
+            ],
           }
         }),
 

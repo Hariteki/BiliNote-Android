@@ -71,6 +71,127 @@
   padding: 16px 16px 24px;
 }
 
+/* 生成页专属：实心几何风——去掉所有描边线框，用实心色块 + 大圆角分层 */
+
+/* 卡片：实心块，不描边 */
+.create-scroll .form-card {
+  border: none;
+  border-radius: 20px;
+  background: var(--md-sys-color-surface-container-low);
+  padding: 18px 16px 16px;
+}
+
+/* 小标题的图标：放进实心小方块里 */
+.create-scroll .form-card-title .material-symbols-outlined {
+  width: 28px;
+  height: 28px;
+  font-size: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+  flex-shrink: 0;
+}
+
+/* 输入框：实心填充（filled）样式，没有边框 */
+.create-scroll .text-field-box,
+.create-scroll .text-field-box:hover {
+  border: none;
+  border-radius: 16px;
+  min-height: 60px;
+  background: var(--md-sys-color-surface-container-high);
+}
+
+.create-scroll .text-field-box.focused {
+  border: none;
+  background: var(--md-sys-color-surface-container-highest);
+}
+
+.create-scroll .text-field-box.error,
+.create-scroll .text-field-box.error.focused {
+  border: none;
+  background: var(--md-sys-color-error-container);
+}
+
+.create-scroll .text-field-box.disabled {
+  border: none;
+  background: var(--md-state-disabled-container);
+}
+
+/* 标签：空着时当占位居中，浮起后在色块内部顶部（不再压在边框上） */
+.create-scroll .text-field-label {
+  background: transparent;
+  padding: 0;
+  margin-left: 0;
+  left: 16px;
+  letter-spacing: 0.2px;
+}
+
+.create-scroll .text-field-box.has-leading .text-field-label {
+  left: 48px;
+}
+
+.create-scroll .text-field-box.focused .text-field-label,
+.create-scroll .text-field-box.filled .text-field-label {
+  top: 10px;
+  left: 16px;
+  transform: none;
+  font: var(--md-sys-typescale-label-small);
+  letter-spacing: 0.3px;
+}
+
+.create-scroll .text-field-box.has-leading.focused .text-field-label,
+.create-scroll .text-field-box.has-leading.filled .text-field-label {
+  left: 48px;
+}
+
+.create-scroll .text-field-box.focused .text-field-label {
+  color: var(--md-sys-color-primary);
+}
+
+.create-scroll .text-field-box.error .text-field-label {
+  color: var(--md-sys-color-error);
+}
+
+/* 输入文字：标签浮起后往下让一让，别和标签打架 */
+.create-scroll .text-field-box .text-field-input,
+.create-scroll .text-field-box.focused .text-field-input {
+  height: 58px;
+  padding-top: 18px;
+}
+
+.create-scroll .text-field-box.has-leading .text-field-input {
+  padding-left: 48px;
+}
+
+/* 多行备注：同样是一个实心块 */
+.create-scroll .text-field-box.textarea {
+  align-items: flex-start;
+  min-height: 120px;
+}
+
+.create-scroll .text-field-box.textarea .text-field-label {
+  top: 32px;
+}
+
+.create-scroll .text-field-box.textarea.focused .text-field-label,
+.create-scroll .text-field-box.textarea.filled .text-field-label {
+  top: 10px;
+}
+
+.create-scroll .text-field-box.textarea .text-field-input {
+  min-height: 118px;
+  padding-top: 32px;
+  padding-bottom: 14px;
+}
+
+.create-scroll .text-field-box.textarea.focused .text-field-input {
+  min-height: 118px;
+  height: auto;
+}
+
 .form-stack {
   display: flex;
   flex-direction: column;
@@ -264,6 +385,7 @@
 }
 
 .task-thumb {
+  position: relative;
   width: 76px;
   height: 52px;
   border-radius: var(--md-sys-shape-corner-small);
@@ -280,6 +402,47 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  animation: thumb-fade-in var(--md-sys-motion-duration-medium2)
+    var(--md-sys-motion-easing-emphasized-decelerate) both;
+}
+
+@keyframes thumb-fade-in {
+  from {
+    opacity: 0;
+    transform: scale(1.04);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.task-thumb .material-symbols-outlined {
+  font-size: 26px;
+  width: 26px;
+  height: 26px;
+}
+
+/* 没封面时的占位：按状态给底色，扫一眼就知道这任务是失败了、在跑，还是普通一条 */
+.task-thumb.is-running.placeholder {
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+}
+
+.task-thumb.is-failed.placeholder {
+  background: var(--md-sys-color-error-container);
+  color: var(--md-sys-color-on-error-container);
+}
+
+/* 缩略图上不放任何角标 / 进度条：状态交给旁边的状态胶囊，时长写到文字行 */
+
+@media (prefers-reduced-motion: reduce) {
+  .linear-progress.indeterminate::before {
+    animation: none !important;
+    left: 0 !important;
+    width: 100% !important;
+    opacity: 0.5;
+  }
 }
 
 .task-body {
@@ -389,6 +552,126 @@
 .queue-card .task-thumb {
   width: 62px;
   height: 42px;
+}
+
+/* 历史 Tab 的卡片：缩略图放大到 16:9，一眼能认出是哪个视频 */
+.history-list .task-card {
+  border-radius: var(--md-sys-shape-corner-large);
+}
+
+.history-list .queue-card .task-thumb {
+  width: 108px;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--md-sys-shape-corner-medium);
+}
+
+.history-list .queue-card .task-card-main {
+  padding: 10px 4px 10px 10px;
+  gap: 12px;
+}
+
+.history-list .queue-card .task-body {
+  gap: 4px;
+}
+
+/* 历史卡片的状态行：固定一行、固定 22 高。
+   状态胶囊永远贴左、时间永远贴右，中间最多放一个小徽章，不会因为文字长短换行把行撑高 */
+.history-list .queue-card .task-meta {
+  flex-wrap: nowrap;
+  overflow: hidden;
+  height: 22px;
+  gap: 6px;
+}
+
+.history-list .queue-card .task-extra {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+}
+
+.history-list .queue-card .task-extra .badge {
+  flex-shrink: 0;
+}
+
+.history-list .queue-card .task-time {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+/* 队列页顶部那张概览卡：左边一个主色图标块，下面用彩色小圆点 + 数字代替一长串文字 */
+.queue-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+}
+
+.queue-head-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--md-sys-shape-corner-medium);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+}
+
+.queue-summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 2px;
+}
+
+.queue-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--md-sys-color-primary);
+  flex-shrink: 0;
+  animation: stat-dot-pulse 1.4s ease-in-out infinite;
+}
+
+.stat-dot.paused {
+  background: var(--md-ext-warning);
+  animation: none;
+}
+
+.stat-dot.waiting {
+  background: var(--md-sys-color-outline);
+  animation: none;
+}
+
+@keyframes stat-dot-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.82);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stat-dot {
+    animation: none !important;
+  }
 }
 
 .queue-card .task-body {
@@ -1572,14 +1855,29 @@
 
 /* ============================================================
    收藏夹页
+   - 目录页：一个圆角大容器，行里是 96×54 封面 + 标题 + 视频数
+   - 详情页：视频行（16:9 缩略图、时长角标、状态胶囊、勾选圈）
+   - 底部选择条：已选 N/50 · 全选 · 清空 · 加入识别队列
    ============================================================ */
 
-/* 紧凑列表：缩略图小一号、只留标题和一行信息，一屏能多放好几条 */
+/* 读屏专用文字：看不见但能念出来 */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .fav-list {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 4px 12px 0;
+  padding: 6px 16px 8px;
 }
 
 .fav-row {
@@ -1588,29 +1886,45 @@
   align-items: center;
   gap: 10px;
   width: 100%;
-  padding: 8px;
-  border-radius: var(--md-sys-shape-corner-medium);
+  padding: 8px 10px 8px 8px;
+  border-radius: var(--md-sys-shape-corner-large);
   border: 1px solid var(--md-sys-color-outline-variant);
   background: var(--md-sys-color-surface);
   text-align: left;
   color: var(--md-sys-color-on-surface);
-  transition: background var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-standard);
+  transition: background var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-standard),
+    border-color var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-standard);
+  content-visibility: auto;
+  contain-intrinsic-size: auto 78px;
 }
 
 .fav-row:active {
   background: var(--md-state-pressed);
 }
 
+/* 选中行：浅紫底 + 左边一条主色竖条（不只靠底色区分） */
 .fav-row.selected {
   background: var(--md-sys-color-secondary-container);
   border-color: transparent;
   color: var(--md-sys-color-on-secondary-container);
 }
 
+.fav-row.selected::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 12px;
+  bottom: 12px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--md-sys-color-primary);
+}
+
 .fav-thumb {
-  width: 64px;
-  height: 40px;
-  border-radius: 8px;
+  position: relative;
+  width: 96px;
+  height: 54px;
+  border-radius: var(--md-sys-shape-corner-medium);
   overflow: hidden;
   flex-shrink: 0;
   background: var(--md-sys-color-surface-container-high);
@@ -1624,6 +1938,14 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  animation: thumb-fade-in var(--md-sys-motion-duration-medium2)
+    var(--md-sys-motion-easing-emphasized-decelerate) both;
+}
+
+.fav-thumb > .material-symbols-outlined {
+  font-size: 26px;
+  width: 26px;
+  height: 26px;
 }
 
 .fav-info {
@@ -1631,50 +1953,59 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
 }
 
+/* 标题固定占两行高度：不管标题是一行还是两行，每一行卡片都一样高 */
 .fav-title {
   font: var(--md-sys-typescale-body-medium);
   font-weight: 500;
   line-height: 19px;
+  min-height: 38px;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
 
+/* meta 行固定 22 高、永远单行：状态胶囊贴左、时长贴右，位置不随文字长短漂移 */
 .fav-meta {
   display: flex;
   align-items: center;
   gap: 6px;
+  height: 22px;
   min-width: 0;
-  font: var(--md-sys-typescale-label-small);
+  font: var(--md-sys-typescale-body-small);
   color: var(--md-sys-color-on-surface-variant);
+  white-space: nowrap;
+  overflow: hidden;
 }
 
 .fav-row.selected .fav-meta {
   color: inherit;
-  opacity: 0.85;
+  opacity: 0.88;
 }
 
 .fav-upper {
+  flex: 1 1 auto;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   min-width: 0;
 }
 
-.fav-check {
+/* 视频时长：写在 meta 行最右边，不再盖在缩略图上 */
+.fav-dur {
   flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.2px;
   color: var(--md-sys-color-on-surface-variant);
 }
 
-.fav-row.selected .fav-check {
+.fav-row.selected .fav-dur {
   color: inherit;
+  opacity: 0.88;
 }
 
 .fav-row .badge {
@@ -1682,31 +2013,402 @@
   padding: 0 6px;
 }
 
-/* 勾选后才从右下角浮出来的「加入识别队列」胶囊按钮，平时不占地方 */
-.fav-fab {
+/* 右侧勾选圈：平时半透明提示能点，一开始选就全部清晰；选中变实心主色 */
+.fav-check {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  margin-right: 2px;
+  border-radius: 50%;
+  border: 2px solid var(--md-sys-color-outline);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--md-sys-color-on-primary);
+  opacity: 0.45;
+  transition: opacity var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-standard),
+    background var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-standard),
+    border-color var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-standard);
+}
+
+.fav-check .material-symbols-outlined {
+  font-size: 16px;
+  width: 16px;
+  height: 16px;
+}
+
+.fav-list.selecting .fav-check {
+  opacity: 1;
+}
+
+.fav-check.checked {
+  opacity: 1;
+  background: var(--md-sys-color-primary);
+  border-color: var(--md-sys-color-primary);
+  animation: fav-check-in 200ms var(--md-sys-motion-easing-emphasized-decelerate);
+}
+
+@keyframes fav-check-in {
+  from {
+    transform: scale(0.6);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+/* 选满 50 之后，没选中的行勾选圈暗下去，表示点不了了 */
+.fav-list.selecting .fav-row[aria-disabled='true']:not(.selected) .fav-check {
+  opacity: 0.25;
+}
+
+/* ---------- 目录页：一个圆角容器装所有文件夹 ---------- */
+.fav-folder-list {
+  gap: 0;
+  margin: 8px 16px 24px;
+  padding: 0;
+  border-radius: var(--md-sys-shape-corner-large);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  background: var(--md-sys-color-surface-container-low);
+  overflow: hidden;
+}
+
+.fav-folder-row {
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  padding: 10px 12px 10px 10px;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 76px;
+}
+
+.fav-folder-row + .fav-folder-row::after {
+  content: '';
   position: absolute;
-  right: 16px;
-  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-  z-index: 12;
-  display: inline-flex;
+  top: 0;
+  left: 118px;
+  right: 0;
+  height: 1px;
+  background: var(--md-sys-color-outline-variant);
+  pointer-events: none;
+}
+
+/* 目录页的 meta 同样单行：视频数 + 默认徽章 + 简介（简介长了省略号） */
+.fav-folder-row .fav-meta {
+  gap: 6px;
+  overflow: hidden;
+}
+
+.fav-folder-row .spec-chip,
+.fav-folder-row .badge {
+  flex-shrink: 0;
+}
+
+.fav-folder-row .fav-upper {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.fav-folder-row .spec-chip {
+  height: 22px;
+}
+
+.fav-chevron {
+  width: auto;
+  height: auto;
+  margin-right: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  opacity: 0.8;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.fav-chevron .material-symbols-outlined {
+  font-size: 24px;
+  width: 24px;
+  height: 24px;
+}
+
+/* ---------- 筛选行：全部 / 未处理 + 右侧作用域 ---------- */
+.fav-filter-row {
+  flex-shrink: 0;
+  display: flex;
   align-items: center;
   gap: 8px;
-  height: 52px;
-  padding: 0 20px 0 16px;
+  min-height: 44px;
+  padding: 2px 16px 8px;
+}
+
+.fav-filter-row .chip-row {
+  flex: 1;
+  min-width: 0;
+  gap: 6px;
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+
+.fav-filter-row .chip {
+  padding: 0 10px;
+  gap: 6px;
+}
+
+.fav-scope {
+  flex-shrink: 0;
+  font: var(--md-sys-typescale-label-medium);
+  color: var(--md-sys-color-on-surface-variant);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+button.fav-scope {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+  padding: 0 12px;
   border-radius: var(--md-sys-shape-corner-full);
-  background: var(--md-sys-color-primary);
-  color: var(--md-sys-color-on-primary);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  background: transparent;
+  color: var(--md-sys-color-primary);
+  font: var(--md-sys-typescale-label-medium);
+}
+
+button.fav-scope::before {
+  content: '';
+  position: absolute;
+  inset: -8px -4px;
+}
+
+button.fav-scope .material-symbols-outlined {
+  font-size: 16px;
+  width: 16px;
+  height: 16px;
+}
+
+button.fav-scope.scanning {
+  padding: 0 6px 0 10px;
+  gap: 6px;
+  border-color: transparent;
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+}
+
+button.fav-scope.scanning .circular-progress.small {
+  width: 14px;
+  height: 14px;
+  border-width: 2px;
+  border-color: var(--md-sys-color-on-primary-container);
+  border-top-color: transparent;
+}
+
+/* ---------- 列表底部状态位：加载中 / 失败重试 / 已全部加载 ---------- */
+.fav-foot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 48px;
+  padding: 4px 16px 14px;
+  font: var(--md-sys-typescale-label-medium);
+  color: var(--md-sys-color-on-surface-variant);
+  font-variant-numeric: tabular-nums;
+}
+
+.fav-foot.loading {
+  flex-direction: column;
+  gap: 8px;
+}
+
+.fav-foot.loading .linear-progress {
+  max-width: 180px;
+}
+
+.fav-foot.error {
+  color: var(--md-sys-color-error);
+}
+
+.fav-foot.error .material-symbols-outlined {
+  font-size: 18px;
+  width: 18px;
+  height: 18px;
+}
+
+.fav-foot.error .btn-text {
+  color: var(--md-sys-color-error);
+}
+
+.fav-foot.done {
+  opacity: 0.85;
+}
+
+/* ---------- 底部选择条 ---------- */
+.fav-bottom-bar {
+  position: relative;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 64px;
+  padding: 10px 16px;
+  background: var(--md-sys-color-surface-container);
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+  animation: fav-bar-in 200ms var(--md-sys-motion-easing-emphasized-decelerate);
+}
+
+@keyframes fav-bar-in {
+  from {
+    transform: translateY(24px);
+    opacity: 0.4;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.fav-bar-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.fav-count {
+  display: block;
   font: var(--md-sys-typescale-label-large);
-  box-shadow: var(--md-elevation-shadow-3);
-  transition: transform var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-standard);
+  font-weight: 500;
+  color: var(--md-sys-color-on-surface);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.fav-fab:active {
-  transform: scale(0.96);
+.fav-count b {
+  font-weight: 700;
+  color: var(--md-sys-color-primary);
 }
 
-.fav-fab:disabled {
-  opacity: 0.72;
+.fav-count.flash {
+  color: var(--md-sys-color-error);
+  animation: fav-flash 0.4s ease 2;
+}
+
+.fav-count.flash b {
+  color: var(--md-sys-color-error);
+}
+
+@keyframes fav-flash {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
+}
+
+.fav-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.fav-bar-actions .fav-bar-btn {
+  height: 40px;
+  padding: 0 8px;
+  font: var(--md-sys-typescale-label-medium);
+  font-weight: 500;
+}
+
+.fav-bar-actions .fav-add-btn {
+  height: 40px;
+  padding: 0 14px;
+  margin-left: 4px;
+  font: var(--md-sys-typescale-label-large);
+  /* 数字变了按钮宽度别抖 */
+  min-width: 142px;
+  justify-content: center;
+}
+
+/* 满 50 时从操作条上方冒出来的一句提示，不挤占条内空间；
+   抬高到 Snackbar 上方，避免两句提示叠在一起 */
+.fav-limit-tip {
+  position: absolute;
+  left: 16px;
+  bottom: calc(100% + 84px);
+  height: 32px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  border-radius: var(--md-sys-shape-corner-small);
+  background: var(--md-sys-color-error-container);
+  color: var(--md-sys-color-on-error-container);
+  font: var(--md-sys-typescale-label-medium);
+  box-shadow: var(--md-elevation-shadow-2);
+  animation: fav-tip-in 180ms ease;
+  pointer-events: none;
+  z-index: 3;
+}
+
+@keyframes fav-tip-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ---------- 骨架屏 ---------- */
+.fav-skeleton {
+  pointer-events: none;
+}
+
+.fav-skel-row {
+  content-visibility: visible;
+  contain-intrinsic-size: auto;
+}
+
+.fav-skel-thumb {
+  animation: fav-skel-pulse 1.2s ease-in-out infinite;
+}
+
+.fav-skel-line {
+  height: 12px;
+  border-radius: 6px;
+  background: var(--md-sys-color-surface-container-high);
+  animation: fav-skel-pulse 1.2s ease-in-out infinite;
+}
+
+.fav-skel-line.sm {
+  height: 10px;
+}
+
+@keyframes fav-skel-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* ---------- 其他小件 ---------- */
+.fav-empty-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.fav-scroll {
+  padding-bottom: 8px;
 }
 
 /* 点搜索图标后顶栏直接变成输入框，不额外占一行 */
@@ -1750,4 +2452,15 @@
 .fav-search-input input::-webkit-search-cancel-button {
   -webkit-appearance: none;
   display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fav-skel-line,
+  .fav-skel-thumb,
+  .fav-count.flash,
+  .fav-bottom-bar,
+  .fav-limit-tip,
+  .fav-check.checked {
+    animation: none !important;
+  }
 }

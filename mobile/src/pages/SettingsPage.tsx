@@ -14,21 +14,25 @@ const webMenuItems = [
     icon: 'smart_toy',
     title: 'AI 模型设置',
     path: '/settings/models',
+    tone: 'primary',
   },
   {
     icon: 'graphic_eq',
     title: '音频转写配置',
     path: '/settings/transcriber',
+    tone: 'secondary',
   },
   {
     icon: 'download',
     title: '下载配置',
     path: '/settings/download',
+    tone: 'tertiary',
   },
   {
     icon: 'monitor_heart',
     title: '部署监控',
     path: '/settings/monitor',
+    tone: 'success',
   },
 ]
 
@@ -37,21 +41,25 @@ const androidMenuItems = [
     icon: 'smart_toy',
     title: 'AI 模型',
     path: '/settings/models',
+    tone: 'primary',
   },
   {
     icon: 'tune',
     title: '生成设置',
     path: '/settings/generation',
+    tone: 'tertiary',
   },
   {
     icon: 'graphic_eq',
     title: '音频转写',
     path: '/settings/transcriber',
+    tone: 'secondary',
   },
   {
     icon: 'battery_saver',
     title: '后台保活',
     path: '/settings/keepalive',
+    tone: 'success',
   },
 ]
 
@@ -113,7 +121,7 @@ export default function SettingsPage() {
               className="list-item"
               onClick={() => navigate(item.path)}
             >
-              <span className="list-leading">
+              <span className={`list-leading icon-tone tone-${item.tone}`}>
                 <Icon name={item.icon} />
               </span>
               <span className="list-body">
@@ -145,7 +153,7 @@ export default function SettingsPage() {
         <div className="list-section settings-list">
           {isAndroidMode && standalone && (
             <button type="button" className="list-item two-line" onClick={handleBiliLogin}>
-              <span className="list-leading">
+              <span className="list-leading icon-tone tone-primary">
                 <Icon name="account_circle" />
               </span>
               <span className="list-body">
@@ -161,7 +169,7 @@ export default function SettingsPage() {
           )}
           {isAndroidMode && standalone && biliState.loggedIn && (
             <button type="button" className="list-item" onClick={handleBiliLogout}>
-              <span className="list-leading">
+              <span className="list-leading icon-tone tone-warning">
                 <Icon name="logout" />
               </span>
               <span className="list-body">
@@ -178,7 +186,7 @@ export default function SettingsPage() {
               className="list-item two-line"
               onClick={() => getNativeBridge()?.openServerSettings?.()}
             >
-              <span className="list-leading">
+              <span className="list-leading icon-tone tone-secondary">
                 <Icon name="dns" />
               </span>
               <span className="list-body">
@@ -198,7 +206,7 @@ export default function SettingsPage() {
               href="/?desktop=1"
               style={{ color: 'inherit' }}
             >
-              <span className="list-leading">
+              <span className="list-leading icon-tone tone-primary">
                 <Icon name="desktop_windows" />
               </span>
               <span className="list-body">

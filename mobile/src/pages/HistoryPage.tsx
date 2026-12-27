@@ -5,6 +5,7 @@ import TopAppBar from '../components/TopAppBar'
 import Icon from '../components/Icon'
 import EmptyState from '../components/EmptyState'
 import FilterChip from '../components/FilterChip'
+import StatusPill from '../components/StatusPill'
 import BottomSheet from '../components/BottomSheet'
 import SelectField from '../components/SelectField'
 import StepperField from '../components/StepperField'
@@ -31,7 +32,6 @@ import {
 } from '../local/queueRunner'
 import { resolveCoverUrl } from '../utils/media'
 import {
-  formatDateTime,
   noteFormats,
   noteStyles,
   phaseForStatus,
@@ -61,36 +61,46 @@ function saveTab(tab: HistoryTab) {
   }
 }
 
-function statusInfo(task: Task): { label: string; badge: string } {
-  if (task.status === 'SUCCESS') return { label: '已完成', badge: 'primary' }
-  if (task.status === 'FAILED') return { label: '失败', badge: 'error' }
-  return { label: phaseForStatus(task.status).historyLabel, badge: 'secondary' }
-}
-
 function extractBvid(url?: string): string {
   const m = String(url || '').match(/BV[0-9A-Za-z]{10}/i)
   return m ? m[0] : ''
 }
 
+/** 卡片上地方小，今年的日期省掉年份：12-27 21:01；往年的才带完整年份 */
+function formatShortTime(input?: string): string {
+  if (!input) return ''
+  const d = new Date(input)
+  if (Number.isNaN(d.getTime())) return ''
+  const pad = (n: number) => String(n).padStart(2, '0')
+  const md = `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+  return d.getFullYear() === new Date().getFullYear() ? md : `${d.getFullYear()}-${md}`
+}
+
+/**
+ * 卡片左边的视频缩略图：只放封面（没有就放占位图标），不叠任何角标。
+ * 没封面时按状态给不同底色：失败=红、进行中=主色、普通=中性。
+ */
 function TaskThumb({ task }: { task: Task }) {
   const [failed, setFailed] = useState(false)
   const raw = task.formData?._favCover || task.audioMeta?.cover_url
-  if (!raw || failed) {
-    return (
-      <div className="task-thumb">
-        <Icon name="movie" />
-      </div>
-    )
-  }
+  const isFailed = task.status === 'FAILED'
+  const isRunning = RUNNING_STATUSES.includes(task.status)
+  const hasImg = !!raw && !failed
   return (
-    <div className="task-thumb">
-      <img
-        src={resolveCoverUrl(raw, false)}
-        alt=""
-        loading="lazy"
-        referrerPolicy="no-referrer"
-        onError={() => setFailed(true)}
-      />
+    <div
+      className={`task-thumb${hasImg ? '' : ' placeholder'}${isFailed ? ' is-failed' : isRunning ? ' is-running' : ''}`}
+    >
+      {hasImg ? (
+        <img
+          src={resolveCoverUrl(raw, false)}
+          alt=""
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          onError={() => setFailed(true)}
+        />
+      ) : (
+        <Icon name={isFailed ? 'error' : 'movie'} filled />
+      )}
     </div>
   )
 }
@@ -208,6 +218,10 @@ export default function HistoryPage() {
     }
     return opts
   }, [edit?.modelValue, providers, tasks])
+
+  const successCount = tasks.filter(t => t.status === 'SUCCESS').length
+  const finishedCount = tasks.filter(t => t.status === 'SUCCESS' || t.status === 'FAILED').length
+  const failedCount = finishedCount - successCount
 
   const filteredHistory = useMemo(() => {
     const keyword = query.trim()
@@ -505,11 +519,11 @@ export default function HistoryPage() {
     const selected = selectedIds.has(task.id)
     const detail = running
       ? paused
-        ? '已暂停'
-        : phaseForStatus(task.status).loadingTitle
+        ? '当前步骤结束后停止'
+        : entry?.message || phaseForStatus(task.status).loadingTitle
       : startQueue.includes(task.id)
-        ? '已排队，等待自动开始'
-        : '等待开始'
+        ? '前面的完成后自动开始'
+        : '点右侧按钮立即开始'
     return (
       <div
         key={task.id}
@@ -536,11 +550,20 @@ export default function HistoryPage() {
           <div className="task-body">
             <div className="task-title">{taskTitle(task)}</div>
             <div className="task-meta">
-              <span className="badge secondary">
-                {running && !paused && <span className="circular-progress small" />}
-                {running ? (paused ? '已暂停' : '识别中') : '等待中'}
-              </span>
-              <span className="task-time">{detail || entry?.message || ''}</span>
+              <StatusPill
+                status={task.status}
+                paused={paused}
+                label={
+                  running
+                    ? paused
+                      ? '已暂停'
+                      : undefined
+                    : startQueue.includes(task.id)
+                      ? '已排队'
+                      : '等待开始'
+                }
+              />
+              <span className="task-time">{detail}</span>
             </div>
           </div>
         </button>
@@ -620,6 +643,9 @@ export default function HistoryPage() {
                 onClick={() => switchTab('queue')}
               >
                 队列
+                {activeCount > 0 && (
+                  <span className="tab-badge">{activeCount > 9 ? '9+' : activeCount}</span>
+                )}
               </button>
             </div>
           </div>
@@ -680,17 +706,31 @@ export default function HistoryPage() {
               gap: 8,
             }}
           >
-            <div
-              className="card card-outlined"
-              style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px' }}
-            >
-              <Icon name="playlist_play" />
-              <div style={{ flex: 1 }}>
+            <div className="card card-outlined queue-head">
+              <span className="queue-head-icon">
+                <Icon name="playlist_play" filled />
+              </span>
+              <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontWeight: 500 }}>识别队列</div>
-                <div className="helper-text">
-                  {activeCount === 0
-                    ? '队列为空'
-                    : `进行中 ${runningTasks.length}${pausedRunning ? '（已暂停）' : ''} · 等待 ${waitingTasks.length}`}
+                <div className="helper-text queue-summary">
+                  {activeCount === 0 ? (
+                    '队列为空'
+                  ) : (
+                    <>
+                      {runningTasks.length > 0 && (
+                        <span className="queue-stat">
+                          <span className={`stat-dot${pausedRunning ? ' paused' : ''}`} />
+                          {pausedRunning ? '已暂停' : '进行中'} {runningTasks.length}
+                        </span>
+                      )}
+                      {waitingTasks.length > 0 && (
+                        <span className="queue-stat">
+                          <span className="stat-dot waiting" />
+                          等待 {waitingTasks.length}
+                        </span>
+                      )}
+                    </>
+                  )}
                 </div>
               </div>
             </div>
@@ -731,6 +771,9 @@ export default function HistoryPage() {
               <FilterChip
                 key={f.value}
                 label={f.label}
+                trailing={
+                  f.value === 'all' ? finishedCount : f.value === 'SUCCESS' ? successCount : failedCount
+                }
                 selected={statusFilter === f.value}
                 onClick={() => setStatusFilter(f.value)}
               />
@@ -754,7 +797,6 @@ export default function HistoryPage() {
         ) : (
           <div className="history-list">
             {filteredHistory.map(task => {
-              const info = statusInfo(task)
               const title = taskTitle(task)
               const selected = selectedIds.has(task.id)
               const failReason =
@@ -787,14 +829,26 @@ export default function HistoryPage() {
                     <div className="task-body">
                       <div className="task-title">{title}</div>
                       <div className="task-meta">
-                        <span className={`badge ${info.badge}`}>{info.label}</span>
-                        {task.formData?.style && (
-                          <span className="badge outline">
-                            {noteStyles.find(s => s.value === task.formData?.style)?.label ||
-                              task.formData.style}
-                          </span>
-                        )}
-                        <span className="task-time">{formatDateTime(task.createdAt)}</span>
+                        <StatusPill status={task.status} />
+                        <span className="task-extra">
+                          {task.noAudio ? (
+                            <span
+                              className="badge outline icon-only"
+                              aria-label="无音轨"
+                              title="无音轨"
+                            >
+                              <Icon name="music_off" />
+                            </span>
+                          ) : (
+                            task.formData?.style && (
+                              <span className="badge outline">
+                                {noteStyles.find(s => s.value === task.formData?.style)?.label ||
+                                  task.formData.style}
+                              </span>
+                            )
+                          )}
+                        </span>
+                        <span className="task-time">{formatShortTime(task.createdAt)}</span>
                       </div>
                       {failReason && <div className="task-error">{failReason}</div>}
                     </div>

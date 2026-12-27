@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import Icon from './Icon'
 import { resolveCoverUrl } from '../utils/media'
+import { fmtDuration } from '../utils/format'
 import type { AudioMeta } from '../types'
 
 const platformLabel: Record<string, string> = {
@@ -29,6 +30,7 @@ export default function VideoBanner({ audioMeta, videoUrl }: VideoBannerProps) {
   const uploader = audioMeta.raw_info?.uploader || ''
   const platform = platformLabel[audioMeta.platform] || audioMeta.platform || ''
   const originalUrl = videoUrl || audioMeta.raw_info?.webpage_url || ''
+  const durationText = fmtDuration(audioMeta.duration)
 
   return (
     <div className="video-banner">
@@ -58,6 +60,8 @@ export default function VideoBanner({ audioMeta, videoUrl }: VideoBannerProps) {
             {uploader && <span>{uploader}</span>}
             {uploader && platform && <span>·</span>}
             {platform && <span>{platform}</span>}
+            {durationText && (uploader || platform) && <span>·</span>}
+            {durationText && <span>{durationText}</span>}
           </div>
         </div>
         {originalUrl && /^https?:\/\//.test(originalUrl) && (
