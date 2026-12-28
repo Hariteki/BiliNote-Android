@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom'
 import Icon from '../components/Icon'
 import TextField from '../components/TextField'
 import SelectField from '../components/SelectField'
-import LocalAsrPanel from '../components/LocalAsrPanel'
 import FilterChip from '../components/FilterChip'
 import StepperField from '../components/StepperField'
 import { useSnackbar } from '../components/Snackbar'
@@ -12,7 +11,6 @@ import { fetchProviderModelsDirect } from '../api/services'
 import { probeModelVision } from '../local/providers'
 import { filterVisionModels } from '../local/modelFilter'
 import {
-  androidTranscriberOptions,
   cloudProviderPresets,
   detectProviderByKey,
   getCloudPreset,
@@ -45,10 +43,6 @@ export default function OnboardingPage() {
   const setDefaultModel = useAndroidStore(s => s.setDefaultModel)
   const generation = useAndroidStore(s => s.generation)
   const updateGeneration = useAndroidStore(s => s.updateGeneration)
-  const transcriberType = useAndroidStore(s => s.transcriberType)
-  const groqApiKey = useAndroidStore(s => s.groqApiKey)
-  const setTranscriberType = useAndroidStore(s => s.setTranscriberType)
-  const setGroqApiKey = useAndroidStore(s => s.setGroqApiKey)
   const completeOnboarding = useAndroidStore(s => s.completeOnboarding)
 
   const [step, setStep] = useState(1)
@@ -64,14 +58,6 @@ export default function OnboardingPage() {
   const [modelSearch, setModelSearch] = useState('')
   const [probingModel, setProbingModel] = useState('')
   const [stepError, setStepError] = useState('')
-
-  // 最后一步的转写设置
-  const [trType, setTrType] = useState(transcriberType || 'tinyasr')
-  const openaiProvider = providers.find(p => p.presetId === 'openai' && p.apiKey.trim())
-  const [openaiKeyInput, setOpenaiKeyInput] = useState(openaiProvider?.apiKey || '')
-  const [groqKeyInput, setGroqKeyInput] = useState(
-    groqApiKey || providers.find(p => p.presetId === 'groq' && p.apiKey.trim())?.apiKey || '',
-  )
 
   const applyPreset = (nextId: string) => {
     const p = getCloudPreset(nextId)
@@ -217,52 +203,12 @@ export default function OnboardingPage() {
 
   const handleFinish = () => {
     setStepError('')
-    setTranscriberType(trType)
-    if (trType === 'groq') {
-      const key =
-        groqKeyInput.trim() ||
-        providers.find(p => p.presetId === 'groq' && p.apiKey.trim())?.apiKey.trim() ||
-        (presetId === 'groq' ? apiKey.trim() : '')
-      if (!key) {
-        setStepError('请填写 Groq API Key')
-        return
-      }
-      setGroqApiKey(key)
-    }
-    if (trType === 'openai') {
-      const key =
-        openaiKeyInput.trim() ||
-        openaiProvider?.apiKey.trim() ||
-        (presetId === 'openai' ? apiKey.trim() : '')
-      if (!key) {
-        setStepError('请填写 OpenAI API Key')
-        return
-      }
-      const existing = providers.find(p => p.presetId === 'openai')
-      if (existing) {
-        if (existing.apiKey !== key) updateProvider(existing.id, { apiKey: key })
-      } else {
-        addProvider({
-          presetId: 'openai',
-          name: 'OpenAI',
-          baseUrl: 'https://api.openai.com/v1',
-          apiKey: key,
-          models: [],
-        })
-      }
-    }
     completeOnboarding()
     navigate('/', { replace: true })
   }
 
   const stepTitle =
-    step === 1
-      ? '配置 API Key'
-      : step === 2
-        ? '选择模型'
-        : step === 3
-          ? '生成参数'
-          : '语音转写'
+    step === 1 ? '配置 API Key' : step === 2 ? '选择模型' : '生成参数'
 
   return (
     <div className="page" style={{ background: 'var(--md-sys-color-surface)' }}>
@@ -273,13 +219,13 @@ export default function OnboardingPage() {
             <div>
               <div className="md-title-large">欢迎使用哔哩笔记</div>
               <div className="helper-text">
-                第 {step}/4 步 · {stepTitle}
+                第 {step}/3 步 · {stepTitle}
               </div>
             </div>
           </div>
 
           <div style={{ display: 'flex', gap: 8 }}>
-            {[1, 2, 3, 4].map(i => (
+            {[1, 2, 3].map(i => (
               <div
                 key={i}
                 style={{
@@ -514,56 +460,6 @@ export default function OnboardingPage() {
               </section>
               <div className="provider-form-actions">
                 <button type="button" className="btn btn-outlined" onClick={() => setStep(2)}>
-                  上一步
-                </button>
-                <button type="button" className="btn btn-filled" onClick={() => setStep(4)}>
-                  下一步
-                </button>
-              </div>
-            </>
-          )}
-
-          {step === 4 && (
-            <>
-              <section className="form-card">
-                <div className="form-card-title">
-                  <Icon name="graphic_eq" />
-                  语音转写
-                </div>
-                <SelectField
-                  label="转写引擎"
-                  value={trType}
-                  options={androidTranscriberOptions.map(o => ({
-                    value: o.value,
-                    label: o.label,
-                  }))}
-                  onChange={setTrType}
-                />
-                {trType === 'openai' && (
-                  <TextField
-                    label="OpenAI API Key"
-                    value={openaiKeyInput}
-                    onChange={setOpenaiKeyInput}
-                    type="password"
-                    leadingIcon="key"
-                    autoComplete="off"
-                  />
-                )}
-                {trType === 'groq' && (
-                  <TextField
-                    label="Groq API Key"
-                    value={groqKeyInput}
-                    onChange={setGroqKeyInput}
-                    type="password"
-                    leadingIcon="key"
-                    autoComplete="off"
-                  />
-                )}
-                {stepError && <div className="helper-text text-error">{stepError}</div>}
-              </section>
-              {trType === 'local' && <LocalAsrPanel />}
-              <div className="provider-form-actions">
-                <button type="button" className="btn btn-outlined" onClick={() => setStep(3)}>
                   上一步
                 </button>
                 <button type="button" className="btn btn-filled" onClick={handleFinish}>
