@@ -296,11 +296,13 @@ async function runTask(taskId: string, payload: GenerateNotePayload) {
       if (!noAudioTrack) {
         audioMeta.file_path = audioPath
         await checkpoint(taskId)
-        const transcriberType = payload.transcriber_type || 'bcut'
+        const transcriberType = payload.transcriber_type || 'tinyasr'
         setStatus(
           taskId,
           'TRANSCRIBING',
-          transcriberType === 'local' ? '正在本地语音转写…' : '正在语音转写…',
+          transcriberType === 'tinyasr' || transcriberType === 'local'
+            ? '正在本地语音转写…'
+            : '正在语音转写…',
         )
         try {
           const tr = await invoke<{

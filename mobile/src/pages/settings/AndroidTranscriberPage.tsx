@@ -10,7 +10,7 @@ import { useSnackbar } from '../../components/Snackbar'
 import { androidTranscriberOptions } from '../../constants'
 import { useAndroidStore } from '../../store/androidStore'
 
-/** 语音转写引擎设置：必剪、本地离线转写、OpenAI 或 Groq */
+/** 语音转写引擎设置：内置 TinyASR（默认，免下载）、可选下载 SenseVoice、必剪、OpenAI 或 Groq */
 export default function AndroidTranscriberPage() {
   const navigate = useNavigate()
   const { show } = useSnackbar()
@@ -22,7 +22,7 @@ export default function AndroidTranscriberPage() {
   const addProvider = useAndroidStore(s => s.addProvider)
   const updateProvider = useAndroidStore(s => s.updateProvider)
 
-  const [selectedType, setSelectedType] = useState(transcriberType || 'bcut')
+  const [selectedType, setSelectedType] = useState(transcriberType || 'tinyasr')
   const [groqKey, setGroqKey] = useState(groqApiKey || '')
   const openaiProvider = providers.find(p => p.presetId === 'openai')
   const [openaiKey, setOpenaiKey] = useState(openaiProvider?.apiKey || '')
@@ -171,6 +171,22 @@ export default function AndroidTranscriberPage() {
               保存
             </button>
           </section>
+
+          {selectedType === 'tinyasr' && (
+            <section className="form-card">
+              <div className="form-card-title">
+                <Icon name="phone_android" />
+                本地语音转写
+              </div>
+              <div
+                className="helper-text"
+                style={{ color: 'var(--md-sys-color-primary)', display: 'flex', alignItems: 'center', gap: 6 }}
+              >
+                <Icon name="check_circle" size={16} />
+                已内置，无需下载
+              </div>
+            </section>
+          )}
 
           {selectedType === 'local' && (
             <LocalAsrPanel onInstalledChange={setLocalInstalled} />

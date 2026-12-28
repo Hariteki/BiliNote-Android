@@ -31,7 +31,7 @@ interface AndroidState {
   providers: AndroidProvider[]
   defaultModel: AndroidDefaultModel | null
   generation: AndroidGenerationSettings
-  /** 用哪家把语音转成文字：bcut、openai 或 groq */
+  /** 用哪家把语音转成文字：tinyasr（内置默认）、local（SenseVoice 可选下载）、bcut、openai 或 groq */
   transcriberType: string
   groqApiKey: string
   onboardingCompleted: boolean
@@ -67,7 +67,7 @@ export const useAndroidStore = create<AndroidState>()(
       providers: [],
       defaultModel: null,
       generation: { ...defaultGenerationSettings },
-      transcriberType: 'bcut',
+      transcriberType: 'tinyasr',
       groqApiKey: '',
       onboardingCompleted: false,
 
@@ -130,6 +130,14 @@ export const useAndroidStore = create<AndroidState>()(
     }),
     {
       name: 'bilinote-android-settings-v2',
+      version: 1,
+      // v1：默认转写引擎从「必剪」换成内置的 TinyASR。老用户没主动改过的（还是默认值 bcut）跟着换过来
+      migrate: (persisted: any, version: number) => {
+        if (version < 1 && persisted && persisted.transcriberType === 'bcut') {
+          persisted.transcriberType = 'tinyasr'
+        }
+        return persisted
+      },
     },
   ),
 )
@@ -265,7 +273,7 @@ export function applyAndroidPayload(payload: GenerateNotePayload): GenerateNoteP
     next.provider_override = fbOverride
   }
 
-  const transcriber = state.transcriberType || 'bcut'
+  const transcriber = state.transcriberType || 'tinyasr'
   next.transcriber_type = transcriber
   if (transcriber === 'groq') {
     const groqKey = state.groqApiKey.trim() || findProviderByPreset('groq')?.apiKey.trim() || ''

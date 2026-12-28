@@ -6,7 +6,7 @@ import Icon from './Icon'
 import BottomSheet from './BottomSheet'
 import { useSnackbar } from './Snackbar'
 import { useThemeStore, resolveTheme } from '../store/themeStore'
-import { saveBlob } from '../utils/android'
+import { saveBlob, shareBinaryFileViaAndroid } from '../utils/android'
 
 const transformer = new Transformer()
 
@@ -153,6 +153,64 @@ async function exportSvgToPngBlob(svgEl: SVGSVGElement): Promise<Blob> {
 
 async function downloadBlob(blob: Blob, filename: string): Promise<'native' | 'browser'> {
   return saveBlob(blob, filename)
+}
+
+function decodeHtmlEntities(text: string): string {
+  if (!text) return text
+  let decoded = text.replace(/&#x([0-9a-fA-F]+);/g, (_, hex) =>
+    String.fromCodePoint(parseInt(hex, 16)),
+  )
+  decoded = decoded.replace(/&#(\d+);/g, (_, dec) =>
+    String.fromCodePoint(parseInt(dec, 10)),
+  )
+  const textarea = document.createElement('textarea')
+  textarea.innerHTML = decoded
+  return textarea.value
+}
+
+function stripHtml(html: string): string {
+  if (!html) return html
+  const text = decodeHtmlEntities(html)
+  const div = document.createElement('div')
+  div.innerHTML = text
+  return div.textContent || div.innerText || text
+}
+
+/** 把 markmap 节点树整理成 XMind（2020+ 格式）压缩包里的三个 JSON 条目 */
+async function buildXmindZip(root: any, title: string): Promise<JSZip> {
+  const generateId = () => Math.random().toString(36).substring(2, 15)
+  const convert = (node: any): any => {
+    const rawTitle = node.content || node.payload?.content || '未命名'
+    const xmindNode: any = {
+      id: generateId(),
+      class: 'topic',
+      title: stripHtml(rawTitle),
+    }
+    if (node.children && node.children.length > 0) {
+      xmindNode.children = {
+        attached: node.children.map((child: any) => convert(child)),
+      }
+    }
+    return xmindNode
+  }
+  const content = [
+    {
+      id: generateId(),
+      class: 'sheet',
+      title: stripHtml(title) || '思维导图',
+      rootTopic: convert(root),
+      topicPositioning: 'fixed',
+    },
+  ]
+  const metadata = { creator: { name: '哔哩笔记', version: '1.0.0' } }
+  const manifest = {
+    'file-entries': { 'content.json': {}, 'metadata.json': {} },
+  }
+  const zip = new JSZip()
+  zip.file('content.json', JSON.stringify(content, null, 2))
+  zip.file('metadata.json', JSON.stringify(metadata, null, 2))
+  zip.file('manifest.json', JSON.stringify(manifest, null, 2))
+  return zip
 }
 
 interface MarkmapViewProps {
@@ -314,62 +372,42 @@ export default function MarkmapView({ value, title }: MarkmapViewProps) {
   const handleExportXMind = async () => {
     try {
       const { root } = transformMindmap(value)
-      const generateId = () => Math.random().toString(36).substring(2, 15)
-      const decodeHtmlEntities = (text: string): string => {
-        if (!text) return text
-        let decoded = text.replace(/&#x([0-9a-fA-F]+);/g, (_, hex) =>
-          String.fromCodePoint(parseInt(hex, 16)),
-        )
-        decoded = decoded.replace(/&#(\d+);/g, (_, dec) =>
-          String.fromCodePoint(parseInt(dec, 10)),
-        )
-        const textarea = document.createElement('textarea')
-        textarea.innerHTML = decoded
-        return textarea.value
-      }
-      const stripHtml = (html: string): string => {
-        if (!html) return html
-        const text = decodeHtmlEntities(html)
-        const div = document.createElement('div')
-        div.innerHTML = text
-        return div.textContent || div.innerText || text
-      }
-      const convert = (node: any, isRoot = false): any => {
-        const rawTitle = node.content || node.payload?.content || '未命名'
-        const xmindNode: any = {
-          id: generateId(),
-          class: 'topic',
-          title: stripHtml(rawTitle),
-        }
-        if (node.children && node.children.length > 0) {
-          xmindNode.children = {
-            attached: node.children.map((child: any) => convert(child, false)),
-          }
-        }
-        return xmindNode
-      }
-      const content = [
-        {
-          id: generateId(),
-          class: 'sheet',
-          title: stripHtml(title) || '思维导图',
-          rootTopic: convert(root, true),
-          topicPositioning: 'fixed',
-        },
-      ]
-      const metadata = { creator: { name: '哔哩笔记', version: '1.0.0' } }
-      const manifest = {
-        'file-entries': { 'content.json': {}, 'metadata.json': {} },
-      }
-      const zip = new JSZip()
-      zip.file('content.json', JSON.stringify(content, null, 2))
-      zip.file('metadata.json', JSON.stringify(metadata, null, 2))
-      zip.file('manifest.json', JSON.stringify(manifest, null, 2))
+      const zip = await buildXmindZip(root, title)
       const blob = await zip.generateAsync({ type: 'blob' })
       const target = await downloadBlob(blob, `${title || 'mindmap'}.xmind`)
       show(target === 'native' ? 'XMind 已保存到系统「下载」目录' : 'XMind 已开始下载')
     } catch {
       show('导出 XMind 失败')
+    }
+  }
+
+  /** 「在其它应用中打开」：生成 .xmind 思维导图文件，直接交给系统「打开方式」 */
+  const handleShareXmind = async () => {
+    if (busy) return
+    setBusy('share')
+    try {
+      const { root } = transformMindmap(value)
+      const zip = await buildXmindZip(root, title)
+      const bytes = await zip.generateAsync({ type: 'uint8array' })
+      const name = `${title || 'mindmap'}.xmind`
+      if (shareBinaryFileViaAndroid(name, bytes) === 'ok') return
+      // 不在 App 里（比如开发时的普通浏览器）：先试浏览器分享文件，再退成下载
+      const blob = new Blob([bytes as BlobPart], { type: 'application/octet-stream' })
+      try {
+        const file = new File([blob], name, { type: 'application/octet-stream' })
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ title: title || '思维导图', files: [file] })
+          return
+        }
+      } catch {
+        /* 用户取消或不支持，走下载 */
+      }
+      await saveBlob(blob, name)
+      show('已导出 XMind 文件，请在文件管理里选应用打开')
+    } catch {
+      show('分享思维导图失败')
+    } finally {
+      setBusy('')
     }
   }
 
@@ -400,6 +438,16 @@ export default function MarkmapView({ value, title }: MarkmapViewProps) {
           onClick={() => setFullscreen(f => !f)}
         >
           <Icon name={fullscreen ? 'fullscreen_exit' : 'fullscreen'} />
+        </button>
+        <button
+          type="button"
+          className="icon-btn"
+          aria-label="在其它应用中打开思维导图"
+          title="在其它应用中打开（思维导图格式）"
+          disabled={!!busy}
+          onClick={handleShareXmind}
+        >
+          <Icon name="ios_share" />
         </button>
         <button
           type="button"

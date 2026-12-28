@@ -34,36 +34,31 @@ export default function VideoBanner({ audioMeta, videoUrl }: VideoBannerProps) {
 
   return (
     <div className="video-banner">
-      {coverUrl && (
-        <img
-          className="video-banner-bg"
-          src={coverUrl}
-          alt=""
-          referrerPolicy="no-referrer"
-          onError={() => setCoverError(true)}
-        />
-      )}
-      <div className="video-banner-shade" />
-      <div className="video-banner-content">
-        {coverUrl && (
+      {/* 封面框：只放一张完整的大封面，不叠标题、不加模糊底、不挂小缩略图 */}
+      <div className="video-banner-cover-box">
+        {coverUrl ? (
           <img
-            className="video-banner-cover"
+            className="video-banner-cover-full"
             src={coverUrl}
             alt={title}
             referrerPolicy="no-referrer"
             onError={() => setCoverError(true)}
           />
-        )}
-        <div className="video-banner-text">
-          <div className="video-banner-title">{title}</div>
-          <div className="video-banner-meta">
-            {uploader && <span>{uploader}</span>}
-            {uploader && platform && <span>·</span>}
-            {platform && <span>{platform}</span>}
-            {durationText && (uploader || platform) && <span>·</span>}
-            {durationText && <span>{durationText}</span>}
+        ) : (
+          <div className="video-banner-cover-empty">
+            <Icon name="movie" size={40} />
           </div>
-        </div>
+        )}
+      </div>
+
+      {/* 标题与信息放到封面下方，标题完整显示不截断 */}
+      <div className="video-banner-title">{title}</div>
+      <div className="video-banner-meta">
+        {uploader && <span>{uploader}</span>}
+        {uploader && platform && <span>·</span>}
+        {platform && <span>{platform}</span>}
+        {durationText && (uploader || platform) && <span>·</span>}
+        {durationText && <span>{durationText}</span>}
         {originalUrl && /^https?:\/\//.test(originalUrl) && (
           <a
             className="video-banner-open"

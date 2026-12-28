@@ -68,7 +68,7 @@ export async function localRequest<T>(path: string, options: RequestOptions = {}
     }
     if (pathname === '/transcriber_config') {
       return {
-        transcriber_type: 'bcut',
+        transcriber_type: 'tinyasr',
         whisper_model_size: '',
         available_types: androidTranscriberOptions.map(o => ({ value: o.value, label: o.label })),
         whisper_model_sizes: [],

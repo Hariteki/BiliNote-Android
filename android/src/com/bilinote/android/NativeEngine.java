@@ -41,6 +41,8 @@ public class NativeEngine {
                 return LocalAsr.startDownload(ctx).toString();
             case "localAsrDelete":
                 return LocalAsr.deleteModel(ctx).toString();
+            case "tinyAsrStatus":
+                return TinyAsr.status(ctx).toString();
             case "notifyTaskFinished":
                 return actionNotifyTaskFinished(ctx, args);
             case "keepAliveStart":
@@ -167,7 +169,10 @@ public class NativeEngine {
     private static String actionTranscribe(Context ctx, JSONObject args) throws Exception {
         String type = args.optString("type", "bcut");
         String audioPath = args.optString("audioPath", "");
-        // 本地转写走手机自己的引擎，云端引擎（必剪 / OpenAI / Groq）走网络
+        // 本地转写走手机自己的引擎：tinyasr 是内置的轻量版，local 是 SenseVoice（可选下载）
+        if ("tinyasr".equalsIgnoreCase(type)) {
+            return TinyAsr.transcribe(ctx, audioPath).toString();
+        }
         if ("local".equalsIgnoreCase(type)) {
             return LocalAsr.transcribe(ctx, audioPath).toString();
         }

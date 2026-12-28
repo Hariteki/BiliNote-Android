@@ -15,7 +15,8 @@ import { errorMessage, ApiError } from '../api/client'
 import { useTaskStore } from '../store/taskStore'
 import { useNoteSelection } from '../store/noteSelectionStore'
 import { useViewedStore } from '../store/viewedStore'
-import { copyTextToClipboard, saveBlob } from '../utils/android'
+import { copyTextToClipboard, saveBlob, shareBinaryFileViaAndroid, shareNoteFileViaAndroid } from '../utils/android'
+import { packNoteWithImages } from '../utils/sharePack'
 import {
   formatDateTime,
   phaseForStatus,
@@ -90,6 +91,7 @@ export default function NotePage() {
   const [activeTab, setActiveTab] = useState<NoteTab>('note')
   const [currentVerId, setCurrentVerId] = useState('')
   const [versionSheetOpen, setVersionSheetOpen] = useState(false)
+  const [shareSheetOpen, setShareSheetOpen] = useState(false)
   const [retrying, setRetrying] = useState(false)
   const [now, setNow] = useState(() => Date.now())
 
@@ -172,6 +174,73 @@ export default function NotePage() {
     }
   }
 
+  /** 正文里内嵌截图的张数：决定分享菜单里 ZIP 选项能不能选 */
+  const inlineImageCount = useMemo(
+    () => (hasContent ? (content.match(/data:image\//g) || []).length : 0),
+    [content, hasContent],
+  )
+
+  /** 分享 Markdown 正文：把 .md 本体交给系统「打开方式」 */
+  const handleShareMd = async () => {
+    const name = currentTask?.audioMeta?.title || '笔记'
+    const result = await shareNoteFileViaAndroid(`${name}.md`, content)
+    if (result === 'ok') return
+    if (result === 'empty') {
+      show('这篇笔记还没有正文')
+      return
+    }
+    // 不在 App 里（比如开发时的普通浏览器）：先试浏览器分享文件，再退成下载
+    try {
+      const file = new File([content], `${name}.md`, { type: 'text/markdown' })
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ title: name, files: [file] })
+        return
+      }
+    } catch {
+      /* 用户取消或不支持，走下载 */
+    }
+    try {
+      await saveBlob(new Blob([content], { type: 'text/markdown;charset=utf-8' }), `${name}.md`)
+      show('已导出笔记文件，请在文件管理里选应用打开')
+    } catch {
+      show('分享失败')
+    }
+  }
+
+  /** 分享 ZIP：内嵌截图拆成独立图片 + 重写引用，连正文打包，解压后任何 MD 应用都能看图 */
+  const handleShareZip = async () => {
+    const name = currentTask?.audioMeta?.title || '笔记'
+    const packed = packNoteWithImages(content, name)
+    if (!packed) {
+      // 没有内嵌截图就没有打包的意义，退回分享 .md
+      await handleShareMd()
+      return
+    }
+    const zipName = `${name}.zip`
+    const zipBlob = new Blob([packed.zip as BlobPart], { type: 'application/zip' })
+    const result = shareBinaryFileViaAndroid(zipName, packed.zip)
+    if (result === 'ok') {
+      show(`已打包 ${packed.imageCount} 张截图 + 正文；解压后打开 .md 就能看到图了`)
+      return
+    }
+    // 不在 App 里：浏览器分享 ZIP，再不行就下载
+    try {
+      const file = new File([zipBlob], zipName, { type: 'application/zip' })
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ title: name, files: [file] })
+        return
+      }
+    } catch {
+      /* 用户取消或不支持，走下载 */
+    }
+    try {
+      await saveBlob(zipBlob, zipName)
+      show('已导出 ZIP（含正文和图片），请在文件管理里解压查看')
+    } catch {
+      show('分享失败')
+    }
+  }
+
   const handleRetry = async () => {
     if (!currentTask || retrying) return
     setRetrying(true)
@@ -192,13 +261,53 @@ export default function NotePage() {
     }
   }
 
-  const actions =
+  // 原文全文：优先用 full_text，没有就把各片段拼起来
+  const transcriptText = useMemo(() => {
+    const tr = currentTask?.transcript
+    if (!tr) return ''
+    const full = (tr.full_text || '').trim()
+    if (full) return full
+    return (tr.segments || [])
+      .map(s => (s.text || '').trim())
+      .filter(Boolean)
+      .join('\n')
+  }, [currentTask?.transcript])
+
+  const handleCopyTranscript = async () => {
+    if (!transcriptText) return
+    const ok = await copyTextToClipboard(transcriptText)
+    show(ok ? '已复制原文全文' : '复制失败')
+  }
+
+  // 三个操作按钮：笔记页做成悬浮圆钮放在正文框右上角（原文页只有悬浮复制钮，顶栏不再放按钮）
+  const actionButtons =
     currentTask && hasContent ? (
       <>
-        <button type="button" className="icon-btn" aria-label="复制笔记" onClick={handleCopy}>
+        <button
+          type="button"
+          className="icon-btn"
+          aria-label="复制笔记"
+          title="复制笔记"
+          onClick={handleCopy}
+        >
           <Icon name="content_copy" />
         </button>
-        <button type="button" className="icon-btn" aria-label="导出 Markdown" onClick={handleDownload}>
+        <button
+          type="button"
+          className="icon-btn"
+          aria-label="在其它应用中打开"
+          title="在其它应用中打开"
+          onClick={() => setShareSheetOpen(true)}
+        >
+          <Icon name="ios_share" />
+        </button>
+        <button
+          type="button"
+          className="icon-btn"
+          aria-label="导出 Markdown"
+          title="导出 Markdown"
+          onClick={handleDownload}
+        >
           <Icon name="download" />
         </button>
       </>
@@ -306,7 +415,8 @@ export default function NotePage() {
 
   return (
     <div className="page">
-      <TopAppBar title={title} actions={actions} />
+      {/* 顶栏只放标题：笔记页操作按钮悬浮在正文框右上角，导图页自带按钮，原文页是悬浮复制钮，问答页也有自己的输入区 */}
+      <TopAppBar title={title} />
 
       <div className="tabs" role="tablist" aria-label="笔记视图">
         {tabItems.map(tab => (
@@ -325,7 +435,8 @@ export default function NotePage() {
       </div>
 
       {activeTab === 'note' && (
-        <div className="note-tab-content hide-scrollbar">
+        <div className="note-tab-wrap">
+          <div className="note-tab-content hide-scrollbar">
           {taskStatus === 'FAILED' && (
             <div className="banner error" style={{ margin: '12px 16px 0' }}>
               <Icon name="error" />
@@ -403,14 +514,31 @@ export default function NotePage() {
               />
             )}
           </div>
+          </div>
+          {actionButtons && <div className="note-float-actions">{actionButtons}</div>}
         </div>
       )}
 
       {activeTab === 'map' && <MarkmapView value={content} title={title} />}
 
       {activeTab === 'transcript' && (
-        <div className="note-tab-content hide-scrollbar">
-          <TranscriptView transcript={currentTask.transcript} noAudio={currentTask.noAudio} />
+        <div className="note-tab-wrap">
+          <div className="note-tab-content hide-scrollbar">
+            <TranscriptView transcript={currentTask.transcript} noAudio={currentTask.noAudio} />
+          </div>
+          {transcriptText && (
+            <div className="note-float-actions">
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label="复制原文全文"
+                title="复制原文全文"
+                onClick={handleCopyTranscript}
+              >
+                <Icon name="content_copy" />
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -477,6 +605,54 @@ export default function NotePage() {
               </button>
             )
           })}
+        </div>
+      </BottomSheet>
+
+      <BottomSheet
+        open={shareSheetOpen}
+        title="在其它应用中打开"
+        onClose={() => setShareSheetOpen(false)}
+      >
+        <div>
+          <button
+            type="button"
+            className="sheet-option"
+            onClick={() => {
+              setShareSheetOpen(false)
+              handleShareMd()
+            }}
+          >
+            <Icon name="description" />
+            <span className="option-body">
+              <span className="option-title" style={{ display: 'block' }}>
+                Markdown 文件（.md）
+              </span>
+              <span className="option-sub" style={{ display: 'block' }}>
+                笔记原文件，交给笔记 / Markdown 应用打开
+              </span>
+            </span>
+          </button>
+          <button
+            type="button"
+            className="sheet-option"
+            disabled={inlineImageCount === 0}
+            onClick={() => {
+              setShareSheetOpen(false)
+              handleShareZip()
+            }}
+          >
+            <Icon name="folder_zip" />
+            <span className="option-body">
+              <span className="option-title" style={{ display: 'block' }}>
+                ZIP 压缩包（正文 + 截图）
+              </span>
+              <span className="option-sub" style={{ display: 'block' }}>
+                {inlineImageCount > 0
+                  ? `正文里的 ${inlineImageCount} 张截图拆成独立图片，解压后图片正常显示`
+                  : '这篇笔记没有内嵌截图，无需打包'}
+              </span>
+            </span>
+          </button>
         </div>
       </BottomSheet>
     </div>

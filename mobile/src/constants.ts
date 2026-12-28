@@ -166,11 +166,15 @@ export function modelSupportsVision(modelName: string): boolean {
 }
 
 export const androidTranscriberOptions = [
+  { value: 'tinyasr', label: '本地转写（内置）' },
+  { value: 'local', label: '本地转写（SenseVoice，需下载）' },
   { value: 'bcut', label: '必剪' },
-  { value: 'local', label: '本地转写' },
   { value: 'openai', label: 'OpenAI 语音转写' },
   { value: 'groq', label: 'Groq 语音转写' },
 ] as const
+
+/** 默认的转写引擎：内置的 TinyASR，装好 App 就能离线用，不用下载也不用 Key */
+export const DEFAULT_TRANSCRIBER_TYPE = 'tinyasr'
 
 export interface TaskPhase {
   key: string

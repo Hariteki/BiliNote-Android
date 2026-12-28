@@ -79,7 +79,7 @@ find "$PROJ/src" -name '*.java' > "$OUT/sources.txt"
 mkdir -p "$OUT/dex"
 find "$OUT/classes" -name '*.class' -print0 | xargs -0 "$BT/d8" --min-api 30 --output "$OUT/dex"
 
-# 4) 把 dex 和本地转写用的原生库（libsherpa-onnx-jni.so）塞进刚才的基础 APK
+# 4) 把 dex 和本地转写用的原生库（libsherpa-onnx-jni.so / libtinyasr-jni.so）塞进刚才的基础 APK
 cp "$OUT/base.apk" "$OUT/app-unsigned.apk"
 (cd "$OUT/dex" && zip -q "$OUT/app-unsigned.apk" classes.dex)
 rm -rf "$OUT/lib"

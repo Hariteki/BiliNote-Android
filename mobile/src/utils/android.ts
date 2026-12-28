@@ -3,6 +3,8 @@
  * 安卓壳会在 User-Agent 里加上 BiliNoteAndroid，并注入 window.BiliNoteAndroid；普通浏览器里这两样都没有。
  */
 
+import { bytesToBase64 } from './sharePack'
+
 const ANDROID_MODE_KEY = 'bilinote-android-mode'
 
 function detectAndroidMode(): boolean {
@@ -35,6 +37,7 @@ export const isAndroidMode = detectAndroidMode()
 export interface BiliNoteNativeBridge {
   getClipboardText?: () => string
   copyText?: (text: string) => boolean
+  shareNoteFile?: (filename: string, base64: string) => string
   saveBase64File?: (filename: string, mime: string, base64: string) => string
   getServerUrl?: () => string
   openServerSettings?: () => boolean
@@ -107,6 +110,48 @@ export async function copyTextToClipboard(text: string): Promise<boolean> {
     return true
   } catch {
     return false
+  }
+}
+
+/**
+ * 把笔记正文做成 .md 文件，交给系统「打开方式」选其它应用打开原文件。
+ * 返回值：'ok' 面板已打开；'empty' 正文为空；'no-native' 不在 App 里；'fail' 出错。
+ */
+export async function shareNoteFileViaAndroid(
+  filename: string,
+  content: string,
+): Promise<'ok' | 'empty' | 'no-native' | 'fail'> {
+  const bridge = getNativeBridge()
+  if (!bridge?.shareNoteFile) return 'no-native'
+  if (!content || /^\s*$/.test(content)) return 'empty'
+  try {
+    const base64 = await blobToBase64(new Blob([content], { type: 'text/markdown;charset=utf-8' }))
+    const result = bridge.shareNoteFile(filename, base64)
+    if (result === 'ok') return 'ok'
+    if (result === 'error:empty') return 'empty'
+    return 'fail'
+  } catch {
+    return 'fail'
+  }
+}
+
+/**
+ * 把已经是二进制内容的文件（如打包好的 ZIP）交给系统「打开方式」。
+ * 与 shareNoteFileViaAndroid 共用原生桥，只是这里直接传字节、自行 base64。
+ * 返回值同上。
+ */
+export function shareBinaryFileViaAndroid(
+  filename: string,
+  bytes: Uint8Array,
+): 'ok' | 'no-native' | 'fail' {
+  const bridge = getNativeBridge()
+  if (!bridge?.shareNoteFile) return 'no-native'
+  try {
+    const base64 = bytesToBase64(bytes)
+    const result = bridge.shareNoteFile(filename, base64)
+    return result === 'ok' ? 'ok' : 'fail'
+  } catch {
+    return 'fail'
   }
 }
 

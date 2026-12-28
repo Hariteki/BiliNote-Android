@@ -199,6 +199,11 @@ public class MainActivity extends Activity {
             LocalAsr.prepareBundled(this);
         } catch (Throwable ignored) {
         }
+        // TinyASR 中文包是默认内置的本地转写引擎，启动时顺手解压好，第一次转写不用等
+        try {
+            TinyAsr.prepareBundled(this);
+        } catch (Throwable ignored) {
+        }
         if (Build.VERSION.SDK_INT >= 33
                 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_NOTIFICATIONS);
@@ -954,6 +959,67 @@ public class MainActivity extends Activity {
         public boolean copyText(String text) {
             copyToClipboard(text == null ? "" : text);
             return true;
+        }
+
+        /**
+         * 「在其它应用中打开」：把笔记正文写成缓存里的 .md 文件，再以文件（content:// 临时授权）
+         * 的形式交给系统「打开方式」，让用户选编辑器、备忘录等应用打开原笔记文件。
+         * 返回 ok / error:empty / error:xxx。
+         */
+        @JavascriptInterface
+        public String shareNoteFile(final String filename, final String base64) {
+            if (base64 == null || base64.isEmpty()) return "error:empty";
+            try {
+                byte[] bytes = Base64.decode(base64, Base64.DEFAULT);
+                File shareDir = new File(getCacheDir(), "notes");
+                if (!shareDir.exists() && !shareDir.mkdirs()) return "error:dir_failed";
+                // 只保留最近 5 个分享文件，避免缓存越攒越多
+                File[] olds = shareDir.listFiles();
+                if (olds != null) {
+                    java.util.Arrays.sort(olds, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
+                    for (int i = 5; i < olds.length; i++) olds[i].delete();
+                }
+                String name = sanitizeFileName(filename == null || filename.isEmpty() ? "note" : filename);
+                boolean isZip = name.toLowerCase().endsWith(".zip");
+                boolean isXmind = name.toLowerCase().endsWith(".xmind");
+                if (!name.toLowerCase().endsWith(".md") && !isZip && !isXmind) name = name + ".md";
+                if (name.length() > 80) {
+                    String ext = isXmind ? ".xmind" : (isZip ? ".zip" : ".md");
+                    name = name.substring(0, 80 - ext.length()) + ext;
+                }
+                File f = new File(shareDir, name);
+                try (java.io.FileOutputStream out = new java.io.FileOutputStream(f)) {
+                    out.write(bytes);
+                    out.flush();
+                }
+                Uri uri = Uri.parse("content://" + NoteFileProvider.AUTHORITY + "/notes/" + Uri.encode(f.getName()));
+                final Intent send = new Intent(Intent.ACTION_SEND);
+                send.putExtra(Intent.EXTRA_STREAM, uri);
+                // 同时声明 markdown / 纯文本两种类型：只标 text/markdown 会把面板筛得很窄，
+                // 只收纯文本的编辑器、蓝牙之类的应用都会被漏掉；
+                // ZIP / XMind 这类二进制则声明对应的打包类型，方便文件类和导图应用认领
+                send.setType("*/*");
+                String[] extraMimes;
+                if (isXmind) {
+                    extraMimes = new String[]{"application/octet-stream", "application/xmind", "application/vnd.xmind.workbook"};
+                } else if (isZip) {
+                    extraMimes = new String[]{"application/zip", "application/octet-stream"};
+                } else {
+                    extraMimes = new String[]{"text/markdown", "text/plain"};
+                }
+                send.putExtra(Intent.EXTRA_MIME_TYPES, extraMimes);
+                send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                runOnUiThread(() -> {
+                    try {
+                        startActivity(Intent.createChooser(send, "在其它应用中打开"));
+                    } catch (Exception e) {
+                        Log.e(TAG, "share file failed", e);
+                    }
+                });
+                return "ok";
+            } catch (Exception e) {
+                return "error:" + e.getMessage();
+            }
         }
 
         @JavascriptInterface

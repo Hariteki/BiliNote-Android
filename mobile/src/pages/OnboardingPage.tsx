@@ -66,7 +66,7 @@ export default function OnboardingPage() {
   const [stepError, setStepError] = useState('')
 
   // 最后一步的转写设置
-  const [trType, setTrType] = useState(transcriberType || 'bcut')
+  const [trType, setTrType] = useState(transcriberType || 'tinyasr')
   const openaiProvider = providers.find(p => p.presetId === 'openai' && p.apiKey.trim())
   const [openaiKeyInput, setOpenaiKeyInput] = useState(openaiProvider?.apiKey || '')
   const [groqKeyInput, setGroqKeyInput] = useState(
