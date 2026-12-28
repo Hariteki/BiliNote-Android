@@ -8,6 +8,9 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.drawable.Drawable;
 import android.os.Build;
 
 /**
@@ -27,6 +30,21 @@ public class TaskNotifier {
         channel.setDescription("后台识别任务完成或失败时通知");
         channel.enableVibration(true);
         nm.createNotificationChannel(channel);
+    }
+
+    /** 通知里显示的应用图标（粉色小电视），系统通知栏右侧会显示它；拿不到就返回 null，不影响通知本身 */
+    public static Bitmap appIcon(Context ctx) {
+        try {
+            Drawable icon = ctx.getPackageManager().getApplicationIcon(ctx.getPackageName());
+            int size = Math.max(96, Math.round(64 * ctx.getResources().getDisplayMetrics().density));
+            Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+            Canvas canvas = new Canvas(bitmap);
+            icon.setBounds(0, 0, size, size);
+            icon.draw(canvas);
+            return bitmap;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     /** 发一条任务完成通知；返回 true 表示真的弹出来了（前台或没权限时返回 false） */
@@ -62,6 +80,8 @@ public class TaskNotifier {
 
         Notification.Builder builder = new Notification.Builder(ctx, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_note)
+                .setLargeIcon(appIcon(ctx))
+                .setColor(0xFFFB5B87)
                 .setContentTitle(head)
                 .setContentText(body)
                 .setStyle(new Notification.BigTextStyle().bigText(body))

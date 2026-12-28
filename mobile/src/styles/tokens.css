@@ -1,6 +1,7 @@
 /* ============================================================
    全站的配色、字体、圆角、间距等变量都集中在这
-   颜色是用 Google 官方配色工具按 #3C77FB 这个主色算出来的，浅色、深色各一套
+   颜色是用 Google 官方配色工具按 #3C77FB 这个主色算出来的，浅色、深色各一套；
+   蓝色的饱和度降过一档（主色调色板的色度 chroma 从 200 降到 26），按钮不那么艳，其余颜色不变
    ============================================================ */
 
 :root,
@@ -8,10 +9,10 @@
   color-scheme: light;
 
   /* ---- 浅色模式的颜色 ---- */
-  --md-sys-color-primary: #0055d5;
+  --md-sys-color-primary: #525d81;
   --md-sys-color-on-primary: #ffffff;
   --md-sys-color-primary-container: #dae1ff;
-  --md-sys-color-on-primary-container: #003fa3;
+  --md-sys-color-on-primary-container: #3a4668;
   --md-sys-color-secondary: #5c5b7e;
   --md-sys-color-on-secondary: #ffffff;
   --md-sys-color-secondary-container: #e2dfff;
@@ -41,7 +42,7 @@
   --md-sys-color-outline-variant: #c3c6d6;
   --md-sys-color-inverse-surface: #2d303a;
   --md-sys-color-inverse-on-surface: #eff0fe;
-  --md-sys-color-inverse-primary: #b3c5ff;
+  --md-sys-color-inverse-primary: #bac5ee;
   --md-sys-color-scrim: #000000;
   --md-sys-color-shadow: #000000;
 
@@ -67,16 +68,16 @@
   --md-elevation-shadow-3: 0 4px 8px 3px rgba(0, 0, 0, 0.15), 0 1px 3px rgba(0, 0, 0, 0.3);
   --md-snackbar-bg: #2d303a;
   --md-snackbar-fg: #eff0fe;
-  --md-snackbar-action: #b3c5ff;
+  --md-snackbar-action: #bac5ee;
 }
 
 :root[data-theme='dark'] {
   color-scheme: dark;
 
   /* ---- 深色模式的颜色 ---- */
-  --md-sys-color-primary: #b3c5ff;
-  --md-sys-color-on-primary: #002b75;
-  --md-sys-color-primary-container: #003fa3;
+  --md-sys-color-primary: #bac5ee;
+  --md-sys-color-on-primary: #232f50;
+  --md-sys-color-primary-container: #3a4668;
   --md-sys-color-on-primary-container: #dae1ff;
   --md-sys-color-secondary: #c4c3ea;
   --md-sys-color-on-secondary: #2d2d4d;
@@ -107,7 +108,7 @@
   --md-sys-color-outline-variant: #434654;
   --md-sys-color-inverse-surface: #e0e2ef;
   --md-sys-color-inverse-on-surface: #2d303a;
-  --md-sys-color-inverse-primary: #0055d5;
+  --md-sys-color-inverse-primary: #525d81;
   --md-sys-color-scrim: #000000;
   --md-sys-color-shadow: #000000;
 
@@ -132,7 +133,7 @@
   --md-elevation-shadow-3: 0 4px 8px 3px rgba(0, 0, 0, 0.15), 0 1px 3px rgba(0, 0, 0, 0.3);
   --md-snackbar-bg: #e0e2ef;
   --md-snackbar-fg: #2d303a;
-  --md-snackbar-action: #0055d5;
+  --md-snackbar-action: #525d81;
 }
 
 :root {

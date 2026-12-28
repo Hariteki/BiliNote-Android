@@ -1,9 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 状态栏 / 通知小图标：App 图标同款「小电视 + 铅笔」的纯白剪影（眼睛挖空） -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M14,2H6C4.9,2 4,2.9 4,4v16c0,1.1 0.9,2 2,2h12c1.1,0 2,-0.9 2,-2V8L14,2zM13,9V3.5L18.5,9H13zM8,13h8v2H8v-2zM8,17h8v2H8v-2z" />
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+    <group
+        android:translateX="179.06"
+        android:translateY="190.53"
+        android:scaleX="0.62"
+        android:scaleY="0.62">
+        <!-- 小电视天线 -->
+        <path
+            android:pathData="M270,318 L168,210 M530,318 L628,210"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="70"
+            android:strokeLineCap="round" />
+        <!-- 小电视机身（两只眼睛用 evenOdd 挖空） -->
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M232,286 H568 A124,124 0 0 1 692,410 V614 A124,124 0 0 1 568,738 H232 A124,124 0 0 1 108,614 V410 A124,124 0 0 1 232,286 Z M288,430 A38,38 0 0 1 326,392 A38,38 0 0 1 364,430 V500 A38,38 0 0 1 326,538 A38,38 0 0 1 288,500 Z M436,430 A38,38 0 0 1 474,392 A38,38 0 0 1 512,430 V500 A38,38 0 0 1 474,538 A38,38 0 0 1 436,500 Z" />
+        <!-- 右下角的铅笔 -->
+        <group
+            android:translateX="810"
+            android:translateY="706"
+            android:rotation="45">
+            <path
+                android:fillColor="#FFFFFFFF"
+                android:pathData="M-46,-147 A28,28 0 0 1 -18,-175 H18 A28,28 0 0 1 46,-147 V-119 H-46 Z" />
+            <path
+                android:fillColor="#FFFFFFFF"
+                android:pathData="M-46,-91 A16,16 0 0 1 -30,-107 H30 A16,16 0 0 1 46,-91 V86 H-46 Z" />
+            <path
+                android:fillColor="#FFFFFFFF"
+                android:pathData="M-40,100 H40 L13,160 C10,167 4,175 0,175 C-4,175 -10,167 -13,160 Z" />
+        </group>
+    </group>
 </vector>

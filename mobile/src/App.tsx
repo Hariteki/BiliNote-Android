@@ -8,6 +8,8 @@ import { useBackendCheck } from './hooks/useBackendCheck'
 import { useTaskPolling } from './hooks/useTaskPolling'
 import { useHistorySync } from './hooks/useHistorySync'
 import { useThemeStore, resolveTheme } from './store/themeStore'
+import { useTaskStore } from './store/taskStore'
+import { initViewedTasks } from './store/viewedStore'
 import { getDefaultModelOption, useAndroidStore } from './store/androidStore'
 import { useQueueRunner } from './local/queueRunner'
 import { isStandaloneApp } from './local/native'
@@ -135,6 +137,13 @@ function AppShell() {
     state => state.onboardingCompleted && !!getDefaultModelOption(),
   )
   const showNav = mainRoutes.includes(location.pathname)
+  const taskStoreHydrated = useTaskStore(state => state.hydrated)
+
+  // 第一次启用「没看过黄点」：把升级前已经有的笔记先记成看过的，旧笔记不会突然全亮黄点
+  useEffect(() => {
+    if (!taskStoreHydrated) return
+    initViewedTasks(useTaskStore.getState().tasks.map(t => t.id))
+  }, [taskStoreHydrated])
 
   // 页面有没有底栏会影响最底部手势条要匹配的颜色，路由一变就同步给安卓壳
   useEffect(() => {

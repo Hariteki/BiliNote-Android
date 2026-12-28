@@ -6,7 +6,7 @@ export default defineConfig({
   base: '/m/',
   plugins: [react()],
   define: {
-    __APP_VERSION__: JSON.stringify('1.1.2'),
+    __APP_VERSION__: JSON.stringify('1.1.3'),
   },
   build: {
     outDir: 'dist',

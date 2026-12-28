@@ -14,6 +14,7 @@ import { useSnackbar } from '../components/Snackbar'
 import { errorMessage, ApiError } from '../api/client'
 import { useTaskStore } from '../store/taskStore'
 import { useNoteSelection } from '../store/noteSelectionStore'
+import { useViewedStore } from '../store/viewedStore'
 import { copyTextToClipboard, saveBlob } from '../utils/android'
 import {
   formatDateTime,
@@ -82,6 +83,7 @@ export default function NotePage() {
   const tasks = useTaskStore(state => state.tasks)
   const currentTaskId = useNoteSelection(state => state.selectedTaskId)
   const retryTask = useTaskStore(state => state.retryTask)
+  const markViewed = useViewedStore(state => state.markViewed)
 
   const currentTask = tasks.find(t => t.id === currentTaskId)
   const taskStatus = currentTask?.status || 'PENDING'
@@ -111,6 +113,11 @@ export default function NotePage() {
   useEffect(() => {
     setActiveTab('note')
   }, [currentTaskId])
+
+  // 点开一篇已生成的笔记，就把「没看过黄点」消掉（失败/进行中的任务不算看过）
+  useEffect(() => {
+    if (currentTaskId && currentTask?.status === 'SUCCESS') markViewed(currentTaskId)
+  }, [currentTaskId, currentTask?.status, markViewed])
 
   useEffect(() => {
     if (!currentTask) return

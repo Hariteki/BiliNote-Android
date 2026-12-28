@@ -15,6 +15,7 @@ import { useSnackbar } from '../components/Snackbar'
 import { errorMessage } from '../api/client'
 import { useTaskStore } from '../store/taskStore'
 import { useNoteSelection } from '../store/noteSelectionStore'
+import { useViewedStore } from '../store/viewedStore'
 import { useQueueStore } from '../local/queueStore'
 import {
   applyAndroidPayload,
@@ -137,6 +138,7 @@ export default function HistoryPage() {
   const { show } = useSnackbar()
   const tasks = useTaskStore(state => state.tasks)
   const selectTask = useNoteSelection(state => state.selectTask)
+  const viewedMap = useViewedStore(state => state.viewed)
   const removeTask = useTaskStore(state => state.removeTask)
   const updateTaskContent = useTaskStore(state => state.updateTaskContent)
 
@@ -854,6 +856,14 @@ export default function HistoryPage() {
                       {failReason && <div className="task-error">{failReason}</div>}
                     </div>
                   </button>
+                  {task.status === 'SUCCESS' && !viewedMap[task.id] && (
+                    <span
+                      className="task-unread-dot"
+                      role="img"
+                      aria-label="还没看过"
+                      title="还没看过"
+                    />
+                  )}
                   <div className="queue-actions">
                     {selectionMode ? (
                       <span className="icon-btn sm" aria-hidden="true">

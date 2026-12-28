@@ -146,6 +146,8 @@ public class KeepAliveService extends Service {
 
         Notification.Builder builder = new Notification.Builder(this, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_stat_note)
+                .setLargeIcon(TaskNotifier.appIcon(this))
+                .setColor(0xFFFB5B87)
                 .setContentTitle(h)
                 .setContentText(text)
                 .setStyle(new Notification.BigTextStyle().bigText(text))
