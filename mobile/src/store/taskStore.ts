@@ -96,6 +96,12 @@ interface TaskStore {
  * 全部笔记任务，存在浏览器本地的 IndexedDB 里，键名和数据结构都跟桌面端一样。
  * 其他设备生成的历史记录也会同步过来，所以换哪台设备都能看到全部笔记。
  */
+
+// 删除墓碑：刚删掉的任务如果被运行中的旧逻辑（轮询 / persist 旧快照）写回来，这里统一拦掉。
+// 内存级即可：应用重启后管线都已不存在，不会再有写回源。
+const deletedTaskIds = new Set<string>()
+let taskStoreWriteChain: Promise<void> = Promise.resolve()
+
 export const useTaskStore = create<TaskStore>()(
   persist(
     (setState, getState) => ({
@@ -152,7 +158,10 @@ export const useTaskStore = create<TaskStore>()(
 
       updateTaskContent: (id, data) =>
         setState(state => ({
-          tasks: state.tasks.map(task => {
+          // 已删除的任务顺手清掉任何残留副本，防止删除后又被旧数据带回来
+          tasks: state.tasks
+            .filter(task => !deletedTaskIds.has(task.id))
+            .map(task => {
             if (task.id !== id) return task
             if (task.status === 'SUCCESS' && data.status === 'SUCCESS') return task
 
@@ -349,6 +358,8 @@ export const useTaskStore = create<TaskStore>()(
       },
 
       removeTask: async id => {
+        // 记墓碑：运行中任务的后台管线 / 在途轮询可能在删除后把旧数据写回来，统一拦掉
+        deletedTaskIds.add(id)
         setState(state => ({
           tasks: state.tasks.filter(t => t.id !== id),
         }))
@@ -378,8 +389,14 @@ export const useTaskStore = create<TaskStore>()(
           const value = await get(name)
           return value ?? null
         },
-        setItem: async (name: string, value: string): Promise<void> => {
-          await set(name, value)
+        setItem: (name: string, value: string): Promise<void> => {
+          // 串行落盘：并发 setState 时禁止旧快照后写到盘上，把刚删除的任务盖回来
+          taskStoreWriteChain = taskStoreWriteChain
+            .then(() => set(name, value))
+            .catch(() => {
+              /* 写失败留给下一次 */
+            })
+          return taskStoreWriteChain
         },
         removeItem: async (name: string): Promise<void> => {
           await del(name)

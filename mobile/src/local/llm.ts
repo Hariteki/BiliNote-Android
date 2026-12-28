@@ -46,6 +46,29 @@ function isRetryable(status: number, message: string): boolean {
   )
 }
 
+/** 安卓原生网络层的英文报错（断网、DNS 失败等）统一换成中文，用户不用看懂系统原文 */
+function friendlyNetworkError(message: string): string {
+  const m = (message || '').toLowerCase()
+  const networkish =
+    m.includes('unable to resolve host') ||
+    m.includes('failed to connect') ||
+    m.includes('connection refused') ||
+    m.includes('connection reset') ||
+    m.includes('network') ||
+    m.includes('socket') ||
+    m.includes('enet') ||
+    m.includes('ehostunreach') ||
+    m.includes('etimedout') ||
+    m.includes('timeout') ||
+    m.includes('timed out') ||
+    m.includes('no address associated') ||
+    m.includes('cleartext') ||
+    m.includes('ssl') ||
+    m.includes('handshake')
+  if (networkish) return '网络开小差了，请检查手机网络后稍后重试'
+  return message
+}
+
 function sleep(ms: number) {
   return new Promise(resolve => setTimeout(resolve, ms))
 }
@@ -109,7 +132,7 @@ export async function chatCompletion(
       })
     } catch (err: any) {
       // 连原生这一层都出错了（很少见）
-      lastError = err?.message || '网络请求失败'
+      lastError = friendlyNetworkError(err?.message || '网络请求失败')
       if (attempt < maxAttempts - 1) {
         await sleep(1500 * Math.pow(2, attempt))
         continue
@@ -134,7 +157,7 @@ export async function chatCompletion(
       return content
     }
 
-    const msg = extractErrorMessage(result.body || result.error || '', result.status)
+    const msg = friendlyNetworkError(extractErrorMessage(result.body || result.error || '', result.status))
     lastError = msg
 
     // 有些新模型不让传 temperature，那就去掉再试一次，这次不算进重试次数

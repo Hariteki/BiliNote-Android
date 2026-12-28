@@ -71,6 +71,9 @@ function persistStatuses() {
 loadPersistedStatuses()
 
 export function setStatus(taskId: string, status: LocalStatus, message = '') {
+  // 已删除/已取消的任务不再写回状态：运行中的长调用（LLM 请求、抽帧等）无法中途打断，
+  // 调用结束后这些回调如果继续写，会把用户刚删掉的任务状态「复活」
+  if (cancelledTasks.has(taskId)) return
   statusMap.set(taskId, { status, message })
   persistStatuses()
 }
@@ -426,6 +429,7 @@ async function runTask(taskId: string, payload: GenerateNotePayload) {
     }
     markdown = prependSourceLink(markdown, info.webpage_url || url)
 
+    await checkpoint(taskId)
     setStatus(taskId, 'SAVING')
     await saveLocalResult(taskId, {
       markdown,

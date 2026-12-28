@@ -287,7 +287,13 @@ public class BiliApi {
         String viewUrl = joinUrl("https://api.bilibili.com/x/web-interface/view", buildSimpleQuery(params));
         JSONObject viewJson = getApiJson(viewUrl, headers(ctx, "https://www.bilibili.com/", true), 20000);
         if (viewJson.optInt("code", -1) != 0) {
-            throw new IllegalStateException("获取视频信息失败：" + viewJson.optString("message", "未知错误"));
+            int viewCode = viewJson.optInt("code", -1);
+            String viewMsg = viewJson.optString("message", "未知错误");
+            // B 站对 404 返回的是接口黑话「啥都木有」，换成用户能看懂的说法
+            if (viewCode == -404 || viewMsg.contains("啥都木有") || viewMsg.contains("啥木有")) {
+                throw new IllegalStateException("获取视频信息失败：视频不存在、已被删除或不可见");
+            }
+            throw new IllegalStateException("获取视频信息失败：" + viewMsg);
         }
         JSONObject data = viewJson.getJSONObject("data");
         bvid = data.optString("bvid", bvid);
