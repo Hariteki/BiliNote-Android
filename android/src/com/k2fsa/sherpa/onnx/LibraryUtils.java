@@ -16,14 +16,14 @@ import java.util.Locale;
 We assume the path contains the libraries sherpa-onnx-jni and onnxruntime.
 
 java \
- -Dsherpa_onnx.native.path=/Users/fangjun/sherpa-onnx/build/install/lib \
- -cp /Users/fangjun/sherpa-onnx/sherpa-onnx/java-api/build/sherpa-onnx.jar
+ -Dsherpa_onnx.native.path=/path/to/sherpa-onnx/build/install/lib \
+ -cp /path/to/sherpa-onnx/sherpa-onnx/java-api/build/sherpa-onnx.jar
  xxx.java
 
 ## Method 2 Specify the native jar library
 
 java \
- -cp /Users/fangjun/sherpa-onnx/sherpa-onnx/java-api/build/sherpa-onnx.jar:/path/to/sherpa-onnx-osx-x64.jar
+ -cp /path/to/sherpa-onnx/sherpa-onnx/java-api/build/sherpa-onnx.jar:/path/to/sherpa-onnx-osx-x64.jar
  xxx.java
 
 Note that you need to replace  : in -cp with ; on windows.
@@ -33,8 +33,8 @@ Note that you need to replace  : in -cp with ; on windows.
 We assume the path contains the libraries sherpa-onnx-jni and onnxruntime.
 
 java \
- -Djava.library.path=/Users/fangjun/sherpa-onnx/build/install/lib \
- -cp /Users/fangjun/sherpa-onnx/sherpa-onnx/java-api/build/sherpa-onnx.jar
+ -Djava.library.path=/path/to/sherpa-onnx/build/install/lib \
+ -cp /path/to/sherpa-onnx/sherpa-onnx/java-api/build/sherpa-onnx.jar
  xxx.java
 
  */
